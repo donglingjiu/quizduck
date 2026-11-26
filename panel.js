@@ -1,4 +1,3 @@
-import { createLicenseForm } from './lib/license-form.js';
 import { CLI_PROGRESS_LABELS, PRACTICE_BATCH } from './lib/contracts.js';
 import { PROJECT, DATA_CONSENT_VERSION } from './lib/project-info.js';
 import { DEFAULT_PACING, PACING_FIELDS, validatePacing } from './lib/pacing.js';
@@ -26,7 +25,7 @@ const types = { code: '编程题', single: '单选题', multiple: '多选题', j
 const phases = { awaitingManual: '等待人工提交并换题', idle: '准备就绪', read: '题目已读取', reading: '读取题目中', solving: '模型求解中', delaying: '按配置等待填写', ready: '答案待复核', applying: '写入并核对中', filled: '已填写，未提交', testing: '等待样例执行结果', waiting: '等待平台开放操作', paused: '任务已暂停', stopped: '任务已停止', error: '任务遇到问题', interrupted: '任务已中断' };
 let coursePanel = null, layout = null;
 // 授权表单在文件末尾初始化；消息/存储事件可能早于它到达，用 null 与 ready 标记双重兜底。
-let licenseForm = null, licenseViewsReady = false;
+let licenseViewsReady = false;
 let currentState = null, connection = null, localBusy = false, nativeBridgeFailed = false;
 let localOperation = null, apiBusy = false, healthChecking = false;
 const operationLabels = { read: '正在读取题目…', enableControls: '正在启用页内组件…', start: '正在启动任务…', fill: '正在填写答案…', run: '正在执行样例…', pause: '正在暂停…', resume: '正在继续…', stop: '正在停止任务…' };
@@ -268,7 +267,6 @@ async function perform(action, data = {}, configured = false) {
 }
 function showConnectionMode() {
   // 内测阶段只保留官方卡密模式，隐藏本地模式和 API 模式入口。
-  $('local-settings').hidden = true; $('api-settings').hidden = false; $('official-settings').hidden = false; $('refresh').hidden = false;
   $('native-recovery').hidden = true;
   updateSummary();
 }
@@ -362,7 +360,6 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local') return;
   if (changes.dataConsentVersion) showDataUse(changes.dataConsentVersion.newValue === DATA_CONSENT_VERSION);
   // 后台自动核对卡密后会改写会话缓存；跟随刷新卡片，避免"使用中"与实际额度不一致。
-  if (changes.pluginLicenseSession && licenseViewsReady && !licenseForm.busy) void licenseForm.load();
 });
 coursePanel = createCoursePanel({ onPractice: () => layout.showWorkspace('practice'), onChange: () => { if (currentState) render(currentState); }, onInvalid: (input) => layout.revealSetting(input) });
 layout = createPanelLayout({
@@ -383,7 +380,7 @@ try {
   showDataUse((await chrome.storage.local.get('dataConsentVersion')).dataConsentVersion === DATA_CONSENT_VERSION);
   const { provider, count, runAfterFill, pacing, runInBackground, controlsAppearance, autoControls, connectionMode } = await chrome.storage.local.get(['provider', 'count', 'runAfterFill', 'pacing', 'runInBackground', 'controlsAppearance', 'autoControls', 'connectionMode']);
   if (names[provider]) $('provider').value = provider;
-  const resolvedMode = ['api', 'official'].includes(connectionMode) ? connectionMode : 'official';
+  const resolvedMode = ['api', 'official'].includes(connectionMode) ? connectionMode : 'api';
   $('connection-mode').value = resolvedMode;
   // 初始化时把默认连接模式写入存储，确保页内控制球、快捷键等不经过 saveSettings 的入口也能拿到正确模式。
   if (connectionMode !== resolvedMode) await chrome.storage.local.set({ connectionMode: resolvedMode });
@@ -412,12 +409,5 @@ try {
  */
 function syncLicenseViews() {
   void refreshHealth({ quiet: true });
-  void licenseForm.load();
 }
-licenseForm = createLicenseForm({
-  command,
-  // 兑换/核对成功后立刻刷新连接状态，让顶部"已授权"与红色错误条保持一致。
-  onChange: () => { showError(''); if (currentState) currentState = { ...currentState, error: '' }; void refreshHealth(); },
-});
 licenseViewsReady = true;
-void licenseForm.load();

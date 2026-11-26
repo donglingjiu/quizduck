@@ -1,4 +1,3 @@
-import { getLicenseClient } from './lib/license-client.js';
 import { DATA_CONSENT_VERSION } from './lib/project-info.js';
 import { PROVIDERS, LIMITS, PRACTICE_BATCH, CLI_PROGRESS_LABELS, validateQuestion, validateAnswer, shouldRunSamples } from './lib/contracts.js';
 import { pageAction } from './lib/page.js';
@@ -17,7 +16,7 @@ import { makeCapture, toWire } from './lib/contracts-qbank.js';
 import { cleanStem, cleanOptionText } from './lib/stem-clean.js';
 import { syncBank } from './lib/solver.js';
 
-const emptyState = () => ({ phase: 'idle', busy: false, operation: null, paused: false, pauseReason: null, autoFill: true, runInBackground: true, question: null, pageQuestions: null, answer: null, target: null, editor: null, run: null, controls: {}, typingProgress: null, log: [], error: '', completed: 0, provider: 'codex', connectionMode: 'official', model: '', elapsedSeconds: 0, cliStage: '' });
+const emptyState = () => ({ phase: 'idle', busy: false, operation: null, paused: false, pauseReason: null, autoFill: true, runInBackground: true, question: null, pageQuestions: null, answer: null, target: null, editor: null, run: null, controls: {}, typingProgress: null, log: [], error: '', completed: 0, provider: 'codex', connectionMode: 'api', model: '', elapsedSeconds: 0, cliStage: '' });
 let state = emptyState(), controller = null, operationEpoch = 0, controlsGeneration = 0;
 const probes = new Map();
 const reportedCommandErrors = new WeakSet();
@@ -28,7 +27,6 @@ const courses = createCourseRuntime({
   onChange: () => publishCourseControls()
 });
 // 授权会话仅由后台服务持有，不进入题目状态与页内消息。
-const licenseClient = getLicenseClient();
 void protectApiStorage().then(() => apiSettings()).catch(() => {});
 const hydrated = chrome.storage.session.get('taskState').then(({ taskState }) => {
   if (taskState) state = { ...emptyState(), ...taskState, busy: false, operation: null, paused: false, pauseReason: null, phase: taskState.busy ? 'interrupted' : taskState.phase, error: taskState.busy ? '浏览器后台曾重启，任务已停止。请重新读取或求解。' : taskState.error };
@@ -61,7 +59,7 @@ function publicPageState(target) {
 }
 async function preferences(overrides = {}) {
   const saved = await chrome.storage.local.get(['provider', 'count', 'runAfterFill', 'pacing', 'runInBackground', 'connectionMode']);
-  const mode = connectionMode(overrides.connectionMode ?? saved.connectionMode ?? 'official');
+  const mode = connectionMode(overrides.connectionMode ?? saved.connectionMode ?? 'api');
   const provider = overrides.provider ?? saved.provider ?? 'codex';
   const count = Number(overrides.count ?? saved.count ?? PRACTICE_BATCH.defaultCount), run = overrides.run ?? saved.runAfterFill ?? false;
   if (mode === 'local' && !PROVIDERS.includes(provider)) throw new Error('请选择受支持的本地 CLI');
@@ -392,11 +390,10 @@ async function runSamples(task) {
   }
 }
 /**
- * 卡密额度/授权类错误：重试、换题、保底作答都不可能成功。
+ * 授权类错误：重试、换题、保底作答都不可能成功。
  * 一旦继续走"随机选一个 / 多选全选"，会把整批剩余题目全部填错，因此必须立即终止任务。
  * 注意只收这类"账号或权益不可用"的错误码；超时、网关、格式异常等瞬时失败仍保留原有跳过策略。
  */
-const FATAL_SOLVE_CODES = new Set(['API_LICENSE', 'API_AUTH', 'API_FORBIDDEN', 'API_RATE_LIMIT']);
 const isFatalSolve = (error) => Boolean(error && FATAL_SOLVE_CODES.has(error.code));
 async function requestAnswer(task, question, target) {
   let reconcileResult = null;
@@ -658,7 +655,7 @@ async function solveSequence(task, options) {
         await attachControls(snapshot.target); assertCurrent(task);
         if (snapshot.question.type === 'code' && !snapshot.editor.supported && options.fill) throw new Error(snapshot.editor.error);
         await gate(task);
-        await publish({ phase: 'solving', cliStage: '' }, task.connectionMode === 'official' ? '通过官方服务求解；仅向授权服务发送本题。' : task.connectionMode === 'api' ? '通过 API 求解；仅向已配置的中转站发送本题。' : `通过本地 ${task.provider} CLI 求解，使用该 CLI 当前配置。`);
+        await publish({ phase: 'solving', cliStage: '' }, task.connectionMode === 'api' ? '通过 API 求解；仅向已配置的中转站发送本题。' : `通过本地 ${task.provider} CLI 求解，使用该 CLI 当前配置。`);
         let answer;
         try { answer = await requestAnswer(task, snapshot.question, snapshot.target); }
         catch (solveError) {
@@ -753,8 +750,7 @@ async function solveSequence(task, options) {
         }
         skipped = 0;
         visited.add(snapshot.question.questionId); completed++; batchCompleted++;
-        // 卡密模式才采集上传题库；自定义 API 不采集。
-        if (task.connectionMode === 'official') void captureAndEnqueue(snapshot.question, state.answer, task.tabId, task.reconcile);
+        // 官方通道已移除；题库采集留待 P2 接入。
         await publish({ completed });
         if (options.run) {
           if (state.question.type !== 'code') await publish({}, '当前题目不是编程题，已跳过执行样例。');
@@ -776,7 +772,7 @@ async function solveSequence(task, options) {
         else if (task.pageBatch) break;
       } catch (error) {
         if (controller !== task || task.stopped) throw error;
-        // 卡密/授权类错误与页面无关，不能被"题目已变化"的重读逻辑吞掉而继续跑下一题。
+        // 授权类错误与页面无关，不能被"题目已变化"的重读逻辑吞掉而继续跑下一题。
         if (isFatalSolve(error) || error.code === 'PAGE_NOT_READY' || error.code === 'PAGE_BATCH_CHANGED' || task.pageBatch && !task.manualBoundary) throw error;
         const replacement = task.pendingSnapshot || await scan(task.tabId).catch(() => null);
         const isChanged = replacement && (task.pendingSnapshot || replacement.question.questionId !== task.currentQuestionId);
@@ -800,8 +796,6 @@ async function solveSequence(task, options) {
   } catch (error) {
     if (controller === task && !task.stopped) {
       if (isFatalSolve(error)) {
-        // 顺手刷新一次卡密状态，让面板直接显示"额度耗尽/已到期"，而不是只留一条求解失败。
-        if (error.code === 'API_LICENSE') void licenseClient.refresh().catch(() => {});
         const message = `${error.message}；任务已停止，不再保底作答，剩余题目未填写，请核对后重新开始。`;
         await publish({ busy: false, operation: null, paused: false, pauseReason: null, phase: 'error', error: message }, message);
       } else {
@@ -853,12 +847,6 @@ async function handle(message, pageTarget = null, courseTabId = null) {
     const saved = await chrome.storage.local.get('connectionMode');
     return solverHealth(message.connectionMode ?? saved.connectionMode ?? 'local');
   }
-  if (message.action === 'syncBank') return syncBank(message.serverUrl, message.token, message.bankKey);
-  if (message.action === 'licenseService') return licenseClient.service();
-  if (message.action === 'licenseSettings') return licenseClient.settings();
-  if (message.action === 'licenseRedeem') return licenseClient.redeem(message.server, message.code);
-  if (message.action === 'licenseRefresh') return licenseClient.refresh();
-  if (message.action === 'licenseLogout') return licenseClient.logout();
   if (message.action === 'apiSettings') return apiSettings();
   if (message.action === 'apiCancel') { probes.get(message.probeId)?.cancel(); return { canceled: true }; }
   if (['saveApiSettings', 'clearApiKey', 'unlockApiKey', 'lockApiKey', 'apiModels', 'apiTest'].includes(message.action)) {
@@ -1056,7 +1044,7 @@ chrome.windows.onFocusChanged.addListener(async (windowId) => {
 });
 chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
 chrome.commands.onCommand.addListener(async (name) => {
-  if (name !== 'juan-toggle-task' && name !== 'quizmate-toggle-task' && name !== 'nexly-toggle-task') return;
+  if (name !== 'quizduck-toggle-task' && name !== 'quizmate-toggle-task' && name !== 'nexly-toggle-task') return;
   try {
     await hydrated;
     const tab = await activeTab();
@@ -1134,7 +1122,7 @@ async function captureAndEnqueue(question, answer, tabId, reconcile = null) {
   // 只采集选择题（single/multiple/judge），填空和编程题暂不采集
   if (!['single', 'multiple', 'judge'].includes(question.type)) return;
   try {
-    // 把卷卷通的 question+answer 转成 qbank-lite 的 reading 格式
+    // 把答题鸭的 question+answer 转成 qbank-lite 的 reading 格式
     const reading = {
       question: cleanStem(question.stem),
       type: question.type,
@@ -1174,7 +1162,7 @@ async function captureAndEnqueue(question, answer, tabId, reconcile = null) {
 
 async function flushCaptureQueue() {
   const { pluginLicenseServer, juanServerUrl, [CAPTURE_QUEUE_KEY]: items } = await chrome.storage.local.get(['pluginLicenseServer', 'juanServerUrl', CAPTURE_QUEUE_KEY]);
-  // 官方模式用卡密授权服务器地址上传；兼容旧版自定义 juanServerUrl。
+  // 官方通道已移除；上传逻辑未接；兼容旧版自定义 juanServerUrl。
   const serverUrl = pluginLicenseServer || juanServerUrl;
   if (!serverUrl || !items?.length) return;
   const origin = new URL(serverUrl).origin;

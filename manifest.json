@@ -1,65 +1,17 @@
 {
   "manifest_version": 3,
-  "name": "卷卷通",
-  "version": "0.3.0",
-  "description": "乘风破浪，所向披靡，文昌附体，逢考必过！",
+  "name": "答题鸭 QuizDuck",
+  "version": "1.0.0",
+  "description": "自带 Key 的 AI 练答助手：读题、深度思考、生成参考答案并填入页面；提交始终由人工确认。仅供学习交流。",
   "minimum_chrome_version": "120",
-  "permissions": [
-    "activeTab",
-    "scripting",
-    "storage",
-    "sidePanel",
-    "webNavigation",
-    "offscreen"
-  ],
-  "optional_host_permissions": [
-    "https://open.bigmodel.cn/*",
-    "http://*/*",
-    "https://*/*"
-  ],
-  "background": {
-    "service_worker": "background.js",
-    "type": "module"
-  },
-  "action": {
-    "default_title": "打开卷卷通",
-    "default_icon": {
-      "16": "icons/icon-16.png",
-      "32": "icons/icon-32.png",
-      "48": "icons/icon-48.png",
-      "128": "icons/icon-128.png"
-    }
-  },
-  "side_panel": {
-    "default_path": "panel.html"
-  },
-  "icons": {
-    "16": "icons/icon-16.png",
-    "32": "icons/icon-32.png",
-    "48": "icons/icon-48.png",
-    "128": "icons/icon-128.png"
-  },
-  "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'"
-  },
-  "commands": {
-    "juan-toggle-task": {
-      "suggested_key": {
-        "default": "Alt+Shift+N"
-      },
-      "description": "开始、暂停或继续当前任务"
-    }
-  },
-  "web_accessible_resources": [
-    {
-      "resources": [
-        "icons/icon-32.png"
-      ],
-      "matches": [
-        "http://*/*",
-        "https://*/*"
-      ]
-    }
-  ],
+  "permissions": [ "activeTab", "scripting", "storage", "sidePanel", "webNavigation", "offscreen" ],
+  "optional_host_permissions": [ "https://open.bigmodel.cn/*", "http://*/*", "https://*/*" ],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "action": { "default_title": "打开答题鸭", "default_icon": { "16": "icons/icon-16.png", "32": "icons/icon-32.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png" } },
+  "side_panel": { "default_path": "panel.html" },
+  "icons": { "16": "icons/icon-16.png", "32": "icons/icon-32.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png" },
+  "content_security_policy": { "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'" },
+  "commands": { "quizduck-toggle-task": { "suggested_key": { "default": "Alt+Shift+N" }, "description": "开始、暂停或继续当前任务" } },
+  "web_accessible_resources": [ { "resources": [ "icons/icon-32.png" ], "matches": [ "http://*/*", "https://*/*" ] } ],
   "incognito": "not_allowed"
 }
