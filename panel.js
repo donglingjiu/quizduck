@@ -320,7 +320,6 @@ $('reset-position').addEventListener('click', async () => {
 });
 for (const input of $('settings-view').querySelectorAll('input,select')) {
   // 授权表单由独立兑换流程保存，输入卡密不能触发模型配置的离页保存。
-  if (input.closest('#settings-license')) continue;
   input.addEventListener('input', () => {
     input.setCustomValidity(''); input.removeAttribute('aria-invalid'); settingsDirty = true;
     settingsStatus('有未保存的更改；保存或返回练习时生效。');

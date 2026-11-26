@@ -122,7 +122,6 @@
       <a class="bridge-setup-link" href="native-setup.html" target="_blank" rel="noopener noreferrer">设置 / 修复本地桥 →</a>
       <div id="setup-help" class="notice" hidden><strong>先安装或修复本地桥</strong><p>点击上方"设置 / 修复本地桥"，自动获取当前浏览器与扩展 ID 对应的命令。运行后点击"刷新连接"。API 模式无需此步骤。</p></div>
     </div>
-    <div id="official-settings" class="connection-fields" hidden><p class="muted">使用卡密授权后台代调模型，无需配置上游 APIKey。请在"卡密兑换"中兑换并核对权益。</p><p class="caption">调用按商品套餐计次或计费；异常结果可能保留预占，请先联系发卡方核对，避免重复消耗。</p>
     </div>
     <div id="api-settings" class="connection-fields" hidden>
       <p class="muted">支持厂商官方 API 和中转站的 OpenAI 兼容接口。配置仅存当前浏览器，不做云端同步；求解时题目仍会发送到所选服务商，请确认可信并获得页面使用许可。</p>
@@ -142,18 +141,6 @@
       <div class="button-row"><button id="api-fetch-models" class="secondary" type="button">获取模型</button><button id="api-test" class="secondary" type="button">测试连接</button><button id="api-cancel" class="quiet" type="button" hidden>取消</button></div>
       <p class="caption">连接测试只发送固定测试题，不读取当前网页；会产生少量用量。失败、超时或取消后不自动重试。</p><p id="api-status" class="caption" role="status" aria-live="polite">填写并保存后即可使用。</p>
     </div>
-  </section>
-  </div><div id="settings-license" data-settings-panel="license" role="tabpanel" aria-labelledby="setting-license">
-  <section class="section" aria-labelledby="license-heading">
-    <h2 id="license-heading">卡密兑换</h2>
-    <p class="muted">输入卡密兑换使用权益，兑换后自动同步数据，无需其他配置。</p>
-    <input id="license-server" type="hidden" value="">
-    <div class="field"><label for="license-code">卡密</label><input id="license-code" type="password" required maxlength="80" placeholder="请输入 QM 开头的完整卡密" autocomplete="off" spellcheck="false" aria-describedby="license-code-hint"><p id="license-code-hint" class="caption">支持有效期卡、额度＋有效期卡、纯额度卡。各张卡独立核算；重复兑换不会重置权益。每张卡绑定一个安装实例，换机需联系管理员解绑。</p></div>
-    <button id="license-redeem" type="button" class="primary wide">兑换卡密</button>
-    <div id="license-rights" class="license-rights" hidden><strong id="license-name"></strong><p id="license-kind" class="caption"></p><p id="license-quota"></p><p id="license-expiry"></p><p id="license-checked" class="caption"></p></div>
-    <div class="field"><label for="license-model">官方服务模型</label><select id="license-model"><option value="">核对服务后自动选择默认模型</option></select><p id="license-service-usage" class="caption"></p></div>
-    <div class="button-row"><button id="license-service-check" type="button" class="secondary">核对模型与额度</button><button id="license-refresh" type="button" class="secondary" disabled>重新核对权益</button><button id="license-logout" type="button" class="quiet" disabled>退出授权</button></div>
-    <p id="license-status" class="caption" role="status" aria-live="polite">兑换后会保存本安装的可撤销授权会话，不保存原始卡密、不做云同步，也不会把凭据发送给题目网页。</p>
   </section>
   </div><div id="settings-practice" data-settings-panel="practice" role="tabpanel" aria-labelledby="setting-practice" hidden>
   <section class="section" aria-labelledby="batch-title">
