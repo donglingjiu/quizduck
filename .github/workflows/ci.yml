@@ -18,6 +18,8 @@ jobs:
           exit $fail
       - name: manifest.json 合法性
         run: python3 -m json.tool manifest.json > /dev/null
+      - name: manifest 引用文件存在性
+        run: python3 tools/check-manifest-refs.py
       - name: 打包 Chromium 版
         run: zip -qr quizduck.zip . -x '.git/*' '.github/*'
       - uses: actions/upload-artifact@v4
