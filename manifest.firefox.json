@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "答题鸭 QuizDuck",
+  "version": "1.0.0",
+  "description": "自带 Key 的 AI 练答助手：读题、深度思考、生成参考答案并填入页面；提交始终由人工确认。仅供学习交流。",
+  "browser_specific_settings": { "gecko": { "id": "quizduck@donglingjiu.github", "strict_min_version": "121.0" } },
+  "permissions": [ "activeTab", "scripting", "storage", "webNavigation" ],
+  "optional_host_permissions": [ "https://open.bigmodel.cn/*", "http://*/*", "https://*/*" ],
+  "background": { "scripts": [ "background.js" ], "type": "module" },
+  "action": { "default_title": "打开答题鸭" },
+  "sidebar_action": { "default_panel": "panel.html", "default_title": "答题鸭 QuizDuck" },
+  "icons": { "16": "icons/icon-16.png", "32": "icons/icon-32.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png" },
+  "commands": { "quizduck-toggle-task": { "suggested_key": { "default": "Alt+Shift+N" }, "description": "开始、暂停或继续当前任务" } },
+  "incognito": "not_allowed"
+}
