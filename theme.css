@@ -73,3 +73,19 @@ input:not([type="checkbox"]):not([type="radio"]):focus, select:focus, textarea:f
 }
 
 .caption, .muted { color: var(--qd-muted) !important; }
+
+/* ── v2: 结构层对齐设计稿（胶囊页签/卡片化/品牌头部） ── */
+.header { position: sticky; top: 0; z-index: 5; backdrop-filter: blur(8px); }
+.brand-logo { width: 40px; height: 40px; border-radius: 12px; box-shadow: 0 2px 8px rgba(37, 99, 235, .18); }
+.version { background: var(--qd-primary-soft); color: var(--qd-primary); border-radius: 999px; padding: 1px 8px; font-size: 11px; font-weight: 600; vertical-align: 2px; }
+.workspace-tab { border-radius: 999px !important; border: 1px solid transparent !important; font-weight: 600; transition: background .15s ease, color .15s ease; }
+.workspace-tab[aria-selected="true"] { background: var(--qd-primary) !important; color: #fff !important; box-shadow: var(--qd-shadow-btn); }
+.workspace-tab[aria-selected="false"]:hover { background: var(--qd-primary-soft); color: var(--qd-primary); }
+.settings-nav button { border-radius: 999px !important; }
+.settings-nav button[aria-selected="true"] { background: var(--qd-primary-soft) !important; color: var(--qd-primary) !important; font-weight: 600; }
+.section { border-radius: 16px !important; border: 1px solid var(--qd-border) !important; box-shadow: 0 1px 4px rgba(30, 41, 59, .04); }
+.task-card { transition: transform .15s ease, box-shadow .15s ease; }
+.task-card:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(37, 99, 235, .12); }
+.task-card-icon { background: var(--qd-primary-soft); color: var(--qd-primary); border-radius: 12px; }
+.badge { border-radius: 999px !important; font-weight: 600; }
+.nav-count { background: var(--qd-primary); color: #fff; border-radius: 999px; }
