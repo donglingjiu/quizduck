@@ -379,7 +379,7 @@ try {
   showDataUse((await chrome.storage.local.get('dataConsentVersion')).dataConsentVersion === DATA_CONSENT_VERSION);
   const { provider, count, runAfterFill, pacing, runInBackground, controlsAppearance, autoControls, connectionMode } = await chrome.storage.local.get(['provider', 'count', 'runAfterFill', 'pacing', 'runInBackground', 'controlsAppearance', 'autoControls', 'connectionMode']);
   if (names[provider]) $('provider').value = provider;
-  const resolvedMode = ['api', 'official'].includes(connectionMode) ? connectionMode : 'api';
+  const resolvedMode = ['local', 'api'].includes(connectionMode) ? connectionMode : 'api';
   $('connection-mode').value = resolvedMode;
   // 初始化时把默认连接模式写入存储，确保页内控制球、快捷键等不经过 saveSettings 的入口也能拿到正确模式。
   if (connectionMode !== resolvedMode) await chrome.storage.local.set({ connectionMode: resolvedMode });
