@@ -1,0 +1,75 @@
+/* 答题鸭 QuizDuck 主题层 v1 — 对齐品牌设计稿（结构重写前先铺色彩/圆角/字体） */
+:root {
+  --qd-primary: #2563eb;
+  --qd-primary-hover: #1d4ed8;
+  --qd-primary-soft: #eff6ff;
+  --qd-bg-top: #eef3ff;
+  --qd-bg-bottom: #f7f5ff;
+  --qd-surface: #ffffff;
+  --qd-border: #e2ecff;
+  --qd-text: #1e293b;
+  --qd-muted: #64748b;
+  --qd-ok-text: #047857;
+  --qd-danger-text: #b91c1c;
+  --qd-radius-input: 10px;
+  --qd-shadow-btn: 0 2px 6px rgba(37, 99, 235, .25);
+}
+
+body {
+  font-family: system-ui, -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  background: linear-gradient(180deg, var(--qd-bg-top), var(--qd-bg-bottom));
+  color: var(--qd-text);
+}
+
+h1, h2, h3 { color: var(--qd-text); letter-spacing: .01em; }
+
+/* 主按钮：品牌蓝胶囊 */
+button.primary, .primary {
+  background: var(--qd-primary) !important;
+  color: #ffffff !important;
+  border: none !important;
+  border-radius: 999px !important;
+  font-weight: 600 !important;
+  box-shadow: var(--qd-shadow-btn);
+  transition: background .15s ease, transform .15s ease;
+}
+button.primary:hover:not(:disabled) { background: var(--qd-primary-hover) !important; }
+button.primary:active:not(:disabled) { transform: translateY(1px); }
+button.primary:disabled { opacity: .5 !important; box-shadow: none; }
+
+/* 次按钮：白底描边胶囊 */
+button.quiet, .quiet {
+  background: var(--qd-surface) !important;
+  color: var(--qd-primary) !important;
+  border: 1px solid var(--qd-border) !important;
+  border-radius: 999px !important;
+  transition: background .15s ease;
+}
+button.quiet:hover:not(:disabled) { background: var(--qd-primary-soft) !important; }
+
+/* 状态胶囊：连接状态那颗 */
+.status { border-radius: 999px !important; font-weight: 500 !important; }
+.status.ok {
+  background: rgba(16, 185, 129, .12) !important;
+  color: var(--qd-ok-text) !important;
+  border: 1px solid rgba(16, 185, 129, .25) !important;
+}
+.status.bad {
+  background: rgba(239, 68, 68, .10) !important;
+  color: var(--qd-danger-text) !important;
+  border: 1px solid rgba(239, 68, 68, .22) !important;
+}
+
+/* 输入控件：统一圆角 + 聚焦光环（排除 checkbox/radio） */
+input:not([type="checkbox"]):not([type="radio"]), select, textarea {
+  border-radius: var(--qd-radius-input) !important;
+  border-color: var(--qd-border) !important;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+input:not([type="checkbox"]):not([type="radio"]):focus, select:focus, textarea:focus {
+  border-color: var(--qd-primary) !important;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, .15) !important;
+  outline: none !important;
+}
+
+.caption, .muted { color: var(--qd-muted) !important; }
