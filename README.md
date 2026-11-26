@@ -36,5 +36,29 @@ OpenAI 兼容 API（默认智谱 GLM，免费模型即可），生成参考答�
 - [ ] 题库接口可选对接（题库命中优先、AI 兜底）
 - [ ] 视觉读题（截图 → 多模态模型）
 
+## ��� 模型访问通道
+
+按"是否需要翻墙"分三档，按需选：
+
+### 一、国内直连 · 免费档首选
+无需任何代理，注册即用：
+- **智谱 GLM**（glm-4.7-flash）：免费，本插件默认
+- **OpenRouter**：一个 Key 调 300+ 模型（含 OpenAI/Claude/Gemini），支持支付宝，海外版 Kimi/GLM/MiniMax 过滤更宽松
+- **Google Gemini · OpenAI 兼容**：免费层国内直连
+- **Groq / Mistral / NVIDIA Build**：各有免费层，国内直连
+
+### 二、需要本地代理（Clash/V2Ray 等）
+以下官方端点国内不可直连，需走代理：
+- `api.openai.com`（OpenAI 官方）
+- `api.anthropic.com`（Claude 官方）
+
+**两种做法任选其一**：
+1. **跟随系统代理（推荐，零配置）**：装好 Clash/V2Ray 并开启系统代理，本插件的所有请求会自动走系统代理，扩展内无需额外设置
+2. **扩展级代理**：设置 → 模型连接 → 代理（即将上线），用 PAC 脚本只代理模型域名，不影响其他网站流量
+
+> 提示：Chrome 不支持 SOCKS5 用户名密码认证，若代理带账号密码请用 IP 白名单模式。
+
+### 三、合规企业级
+生产环境建议走 Azure OpenAI（中国区可访问）、AWS Bedrock、阿里云国际站等合规云。
 ## ��� License
 [MIT](LICENSE)
