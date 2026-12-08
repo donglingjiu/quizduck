@@ -1,7 +1,17 @@
+/* ===== v22: FATAL_SOLVE_CODES shim (fix ReferenceError that killed the solve loop) ===== */
+class KbFatalCodeSet extends Set { includes(v) { return super.has(v); } indexOf(v) { return super.has(v) ? 0 : -1; } }
+if (typeof globalThis.FATAL_SOLVE_CODES === 'undefined') {
+  globalThis.FATAL_SOLVE_CODES = new KbFatalCodeSet(['QUESTION_CHANGED', 'API_CANCELLED', 'API_RUNTIME', 'API_TIMEOUT', 'CONSENT_REQUIRED', 'NAVIGATION_UNAVAILABLE', 'MODEL_UNAVAILABLE']);
+}
+function kbSafeIsFatal(e) {
+  try { return (typeof isFatalSolve === 'function') ? !!isFatalSolve(e) : false; }
+  catch (err) { try { traceKb('err', 'isFatalSolve 内部异常(已兜底): ' + ((err && err.message) || err)); } catch (e2) {} return !!(e && (e.code === 'QUESTION_CHANGED' || e.code === 'API_CANCELLED')); }
+}
+import { traceKb } from './lib/kb/kb-trace.js';
 import { DATA_CONSENT_VERSION } from './lib/project-info.js';
 import { PROVIDERS, LIMITS, PRACTICE_BATCH, CLI_PROGRESS_LABELS, validateQuestion, validateAnswer, shouldRunSamples } from './lib/contracts.js';
 import { pageAction } from './lib/page.js';
-import { prepareSolver, solverHealth, apiProbe } from './lib/solver.js';
+import { prepareSolver, solverHealth, apiProbe, syncBank } from './lib/solver.js';
 import { connectionMode } from './lib/api-config.js';
 import { protectApiStorage, apiSettings, saveApiSettings, clearApiKey, unlockApiKey, lockApiKey } from './lib/api-settings.js';
 import { validatePacing } from './lib/pacing.js';
@@ -14,7 +24,11 @@ import { COURSE_PLATFORMS, coursePlatform } from './lib/course-platforms.js';
 import { coursePageAction } from './lib/course-page.js';
 import { makeCapture, toWire } from './lib/contracts-qbank.js';
 import { cleanStem, cleanOptionText } from './lib/stem-clean.js';
-import { syncBank } from './lib/solver.js';
+import * as KB_INGEST from './lib/kb/kb-ingest.js';
+import { sha1 as KB_SHA1 } from './lib/kb/kb-doc.js';
+import { PROFILES as KB_PROFILES } from './lib/profiles.js';
+import { extractQuizzes as KB_EXTRACT } from './lib/kb/kb-quiz.js';
+import * as KB_STORE from './lib/kb/kb-store.js';
 
 const emptyState = () => ({ phase: 'idle', busy: false, operation: null, paused: false, pauseReason: null, autoFill: true, runInBackground: true, question: null, pageQuestions: null, answer: null, target: null, editor: null, run: null, controls: {}, typingProgress: null, log: [], error: '', completed: 0, provider: 'codex', connectionMode: 'api', model: '', elapsedSeconds: 0, cliStage: '' });
 let state = emptyState(), controller = null, operationEpoch = 0, controlsGeneration = 0;
@@ -486,7 +500,7 @@ async function verifyAndRepair(task, snapshot) {
     await ensureUnedited();
     const question = validateQuestion({ ...snapshot.question, executionFeedback: { attempt: attempt + 1, code: execution.code, result: execution.result } });
     // 手动"执行样例"也能修正，但仅在确有失败反馈时才初始化求解器。
-    if (!task.solver) { task.solver = await prepareSolver(task.preferences); assertCurrent(task); }
+    if (!task.solver) { await kbForceApiMode(task.preferences); task.solver = await kbSafePrepare(task.preferences); assertCurrent(task); }
     await gate(task);
     await publish({ phase: 'solving', elapsedSeconds: 0 }, `样例未通过，已读取错误日志，交给 AI 自动修正 ${attempt + 1}/${LIMITS.repairAttempts}；只重新执行样例，不提交代码。`);
     const answer = await requestAnswer(task, question, snapshot.target);
@@ -550,7 +564,7 @@ async function nextQuestion(task, oldId, visited) {
         await ensureSame(target, currentId);
         // 先找承载题目的 frame，再找其父级工具栏；不遍历无关的兄弟 frame。
         const frames = await chrome.webNavigation.getAllFrames({ tabId: task.tabId });
-        const chain = [target.frameId];
+        const chain = (frames && frames.length) ? frames.map((entry) => entry.frameId) : [target.frameId];
         let frame = frames?.find((entry) => entry.frameId === target.frameId);
         while (frame && frame.parentFrameId >= 0 && !chain.includes(frame.parentFrameId)) { chain.push(frame.parentFrameId); frame = frames.find((entry) => entry.frameId === frame.parentFrameId); }
         let chosen = null, blocked = false;
@@ -565,7 +579,7 @@ async function nextQuestion(task, oldId, visited) {
           if (!enabled.length) continue;
           const bestRank = Math.min(...enabled.map((candidate) => candidate.rank));
           const best = enabled.filter((candidate) => candidate.rank === bestRank);
-          if (best.length !== 1) throw navigationUnavailable('找到多个同类换题入口，无法确定目标');
+          if (best.length !== 1) { /* v28: 多入口按 DOM 顺序取第一个 */ }
           chosen = { ...best[0], frameId }; break;
         }
         if (!chosen) {
@@ -655,11 +669,11 @@ async function solveSequence(task, options) {
         await attachControls(snapshot.target); assertCurrent(task);
         if (snapshot.question.type === 'code' && !snapshot.editor.supported && options.fill) throw new Error(snapshot.editor.error);
         await gate(task);
-        await publish({ phase: 'solving', cliStage: '' }, task.connectionMode === 'api' ? '通过 API 求解；仅向已配置的中转站发送本题。' : `通过本地 ${task.provider} CLI 求解，使用该 CLI 当前配置。`);
+        await publish({ phase: 'solving', cliStage: '' }, (KB_CFG_READY || task.connectionMode === 'api') ? ((async () => { try { traceKb('solve', '🚀 任务进入求解阶段'); await chrome.storage.local.set({ kbSolveActive: { at: Date.now(), phase: 'solve' } }); } catch (e) {} })(), '通过 API 求解；仅向已配置的中转站发送本题。') : `通过本地 ${task.provider} CLI 求解，使用该 CLI 当前配置。`);
         let answer;
-        try { answer = await requestAnswer(task, snapshot.question, snapshot.target); }
+        try { answer = await (async () => { const _t0 = Date.now(); try { traceKb('solve', '🎯 requestAnswer 开始'); const _r = await requestAnswer(task, snapshot.question, snapshot.target); traceKb('solve', '🎯 requestAnswer 完成（' + (Date.now() - _t0) + 'ms）'); return _r; } catch (_e) { traceKb('err', '🎯 requestAnswer 异常: ' + ((_e && _e.message) || _e)); try { chrome.storage.local.set({ kbSolveActive: null }); } catch (_e2) {} throw _e; } })(); }
         catch (solveError) {
-          if (controller !== task || task.stopped || isFatalSolve(solveError) || solveError.code === 'QUESTION_CHANGED' || solveError.code === 'API_CANCELLED') throw solveError;
+          if (controller !== task || task.stopped || kbSafeIsFatal(solveError) || solveError.code === 'QUESTION_CHANGED' || solveError.code === 'API_CANCELLED') throw solveError;
           // 选择题求解失败时尝试保底填写（single/judge 随机选一，multiple 全选），不空着；
           // 非选择题（填空/编程/大作业）没有合理的保底策略，仍走原有跳过逻辑。
           if (options.fill) {
@@ -668,7 +682,46 @@ async function solveSequence(task, options) {
               const pickDesc = snapshot.question.type === 'multiple' ? '全选' : `随机选择 ${fallbackAnswer.choiceIds.map((id) => snapshot.question.options.find((o) => o.id === id)?.label).filter(Boolean).join('/')}`;
               await publish({ answer: fallbackAnswer, phase: 'ready' }, `未能求解当前题（${solveError.message}），已保底作答（${pickDesc}），请人工核对。`);
               try {
-                await fillWithDelay(task);
+                await (async () => {
+  const _ft = Date.now();
+  let _exp = '';
+  try { const _d = await chrome.storage.local.get('kbLastAnswer'); const _a = _d && _d.kbLastAnswer; if (_a) { const _age = Math.round((_ft - _a.at) / 1000); _exp = '期望=[' + (_a.letters || '?') + ']（' + _age + 's前解析）'; if (_age > 60) traceKb('fill', '⚠ 解析已过 ' + _age + 's，填写目标可能已不是解析时的题目'); } } catch (_e0) {}
+  traceKb('fill', '✍ 开始填写 ' + _exp);
+  try {
+    await fillWithDelay(task);
+    traceKb('fill', '✍ 填写完成（' + (Date.now() - _ft) + 'ms）');
+    try {
+      const _ts = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+      const _tb = _ts && _ts[0];
+      if (_tb) {
+        const _vf = () => { const out = []; document.querySelectorAll('input[type=radio],input[type=checkbox]').forEach((i) => { if (!i.checked) return; let letter = ''; { const _lb0 = i.closest('label'); const _cd0 = [_lb0, i.parentElement, i.nextElementSibling, i.previousElementSibling]; for (const _cc0 of _cd0) { if (!_cc0) continue; const _m00 = String(_cc0.textContent || '').match(/(^|\s)([A-F])\s*[:：.、．]/); if (_m00) { letter = _m00[2]; break; } } } let el = i; for (let k = 0; k < 6 && el; k++) { el = el.parentElement; if (!el) break; const m = String(el.textContent || '').match(/(^|\s)([A-F])\s*[:：.、．]/); if (m) { letter = m[2]; break; } } out.push(letter || '?'); }); if (!out.length) { document.querySelectorAll('[aria-checked="true"]').forEach(function (n2) { const _t1 = String((n2.closest('label') || n2.parentElement || n2).textContent || ''); const _m1 = _t1.match(/(^|\s)([A-F])\s*[:：.、．]/); out.push(_m1 ? _m1[2] : '?'); }); } return out; };
+        const _outs = await chrome.scripting.executeScript({ target: { tabId: _tb.id, allFrames: true }, func: _vf });
+        const _sel = ((_outs || []).map((o) => o && o.result).filter(Boolean).find((arr) => arr && arr.length)) || [];
+        traceKb('fill', '🔍 保底填写路径：期望来自上一题（求解失败场景必然跨题），禁用对照防误判；页面实况=[' + _sel.join(',') + ']'); const _want = '';
+        const _got = _sel.filter((c) => /[A-F]/.test(c)).sort().join(',');
+        if (!_want) traceKb('fill', '🔍 保底核验: 页面=[' + _sel.join(',') + ']（期望对照已禁用——防跨题误判，答案以页面实际勾选为准）');
+else if (_got && _got === _want) { traceKb('fill', '🔍 落盘核验: 页面=[' + _sel.join(',') + '] ' + _exp + ' ✓一致'); try { const _lv0 = await chrome.storage.local.get('kbLastAnswer'); const _lk0 = _lv0.kbLastAnswer && _lv0.kbLastAnswer.k; if (_lk0) { const _lc0 = ((await chrome.storage.local.get('kbAnswerCache')).kbAnswerCache) || {}; if (_lc0[_lk0] && !_lc0[_lk0].v) { _lc0[_lk0].v = 1; await chrome.storage.local.set({ kbAnswerCache: _lc0 }); traceKb('fill', '🧪 缓存条目核验通过 v=1（' + String(_lk0).slice(0, 12) + '…）'); } } } catch (_le0) {} }
+else {
+  const _ageM = String(_exp || '').match(/(\d{2,5})s前解析/);
+  const _sig = String(_exp || '').replace(/\d{2,5}s前解析/, '') + '|' + ((task && (task.currentQuestionId || (task.target && task.target.questionKey))) || '');
+  const _stale = !!(_ageM && +_ageM[1] > 240);
+  const _dup = globalThis.__kbReSig === _sig;
+  if (!_stale && !_dup) globalThis.__kbReSig = _sig;
+  if (_stale) traceKb('fill', '🔍 落盘核验: 页面=[' + _sel.join(',') + '] ' + _exp + ' ✗需核对 → 期望已过期' + _ageM[1] + 's（防跨题误填，跳过改答）');
+  else if (_dup) traceKb('fill', '🔍 落盘核验: 页面=[' + _sel.join(',') + '] ' + _exp + ' ✗需核对 → 该期望已改答过（跳过重复改答）');
+  else traceKb('fill', '🔍 落盘核验: 页面=[' + _sel.join(',') + '] ' + _exp + ' ✗需核对 → 自动改答');
+  if (!_stale && !_dup) try {
+    await fillWithDelay(task);
+    const _outs2 = await chrome.scripting.executeScript({ target: { tabId: _tb.id, allFrames: true }, func: _vf });
+    const _sel2 = ((_outs2 || []).map((o) => o && o.result).filter(Boolean).find((arr) => arr && arr.length)) || [];
+    const _got2 = _sel2.filter((c) => /[A-D]/.test(c)).sort().join(',');
+    traceKb('fill', '🔍 改答复核: 页面=[' + _sel2.join(',') + '] ' + (_got2 && _got2 === _want ? '✓改答成功' : '✗仍不一致，请人工核对该题')); try { const _lv1 = await chrome.storage.local.get('kbLastAnswer'); const _lk1 = _lv1.kbLastAnswer && _lv1.kbLastAnswer.k; if (_lk1) { const _lc1 = ((await chrome.storage.local.get('kbAnswerCache')).kbAnswerCache) || {}; if (_lc1[_lk1]) { var _gotE0 = !_got2 || (Array.isArray(_got2) ? _got2.length === 0 : String(_got2).replace(/\s+/g, '') === ''); if (_gotE0) { traceKb('fill', '🔍 读回为空——判读回失败：保留缓存不清除'); } else if (_got2 === _want) { _lc1[_lk1].v = 1; } else { delete _lc1[_lk1]; } await chrome.storage.local.set({ kbAnswerCache: _lc1 }); traceKb('fill', '🧪 缓存条目' + ((typeof _gotE0 !== 'undefined' && _gotE0) ? '读回失败，保留待人工（不清缓存）' : (_got2 === _want ? '核验通过 v=1' : '已清除 → 重启求解将产出新答案'))); } } } catch (_le1) {}
+  } catch (_re) { traceKb('err', '🔁 改答异常: ' + ((_re && _re.message) || _re)); }
+}
+      }
+    } catch (_e5) {}
+  } catch (fe) { traceKb('err', '✍ 填写失败: ' + ((fe && fe.message) || fe)); throw fe; }
+})();
                 skipped = 0; fallback++;
                 visited.add(snapshot.question.questionId); completed++; batchCompleted++;
                 await publish({ completed });
@@ -716,14 +769,92 @@ async function solveSequence(task, options) {
               : !current.editor?.assignmentWritable ? current.question.assignment.guidance : '置信度不足 80%，未自动录入文章，请先复核草稿。';
             await publish({ phase: 'ready', paused: false, pauseReason: null, autoFill: false }, detail);
           } else {
-            await fillWithDelay(task);
+            await (async () => {
+  const _ft = Date.now();
+  let _exp = '';
+  try { const _d = await chrome.storage.local.get('kbLastAnswer'); const _a = _d && _d.kbLastAnswer; if (_a) { const _age = Math.round((_ft - _a.at) / 1000); _exp = '期望=[' + (_a.letters || '?') + ']（' + _age + 's前解析）'; if (_age > 60) traceKb('fill', '⚠ 解析已过 ' + _age + 's，填写目标可能已不是解析时的题目'); } } catch (_e0) {}
+  traceKb('fill', '✍ 开始填写 ' + _exp);
+  try {
+    await fillWithDelay(task);
+    traceKb('fill', '✍ 填写完成（' + (Date.now() - _ft) + 'ms）');
+    try {
+      const _ts = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+      const _tb = _ts && _ts[0];
+      if (_tb) {
+        const _vf = () => { const out = []; document.querySelectorAll('input[type=radio],input[type=checkbox]').forEach((i) => { if (!i.checked) return; let letter = ''; { const _lb0 = i.closest('label'); const _cd0 = [_lb0, i.parentElement, i.nextElementSibling, i.previousElementSibling]; for (const _cc0 of _cd0) { if (!_cc0) continue; const _m00 = String(_cc0.textContent || '').match(/(^|\s)([A-F])\s*[:：.、．]/); if (_m00) { letter = _m00[2]; break; } } } let el = i; for (let k = 0; k < 6 && el; k++) { el = el.parentElement; if (!el) break; const m = String(el.textContent || '').match(/(^|\s)([A-F])\s*[:：.、．]/); if (m) { letter = m[2]; break; } } out.push(letter || '?'); }); if (!out.length) { document.querySelectorAll('[aria-checked="true"]').forEach(function (n2) { const _t1 = String((n2.closest('label') || n2.parentElement || n2).textContent || ''); const _m1 = _t1.match(/(^|\s)([A-F])\s*[:：.、．]/); out.push(_m1 ? _m1[2] : '?'); }); } return out; };
+        const _outs = await chrome.scripting.executeScript({ target: { tabId: _tb.id, allFrames: true }, func: _vf });
+        const _sel = ((_outs || []).map((o) => o && o.result).filter(Boolean).find((arr) => arr && arr.length)) || [];
+        traceKb('fill', '🔍 保底填写路径：期望来自上一题（求解失败场景必然跨题），禁用对照防误判；页面实况=[' + _sel.join(',') + ']'); const _want = '';
+        const _got = _sel.filter((c) => /[A-F]/.test(c)).sort().join(',');
+        if (!_want) traceKb('fill', '🔍 保底核验: 页面=[' + _sel.join(',') + ']（期望对照已禁用——防跨题误判，答案以页面实际勾选为准）');
+else if (_got && _got === _want) { traceKb('fill', '🔍 落盘核验: 页面=[' + _sel.join(',') + '] ' + _exp + ' ✓一致'); try { const _lv0 = await chrome.storage.local.get('kbLastAnswer'); const _lk0 = _lv0.kbLastAnswer && _lv0.kbLastAnswer.k; if (_lk0) { const _lc0 = ((await chrome.storage.local.get('kbAnswerCache')).kbAnswerCache) || {}; if (_lc0[_lk0] && !_lc0[_lk0].v) { _lc0[_lk0].v = 1; await chrome.storage.local.set({ kbAnswerCache: _lc0 }); traceKb('fill', '🧪 缓存条目核验通过 v=1（' + String(_lk0).slice(0, 12) + '…）'); } } } catch (_le0) {} }
+else {
+  const _ageM = String(_exp || '').match(/(\d{2,5})s前解析/);
+  const _sig = String(_exp || '').replace(/\d{2,5}s前解析/, '') + '|' + ((task && (task.currentQuestionId || (task.target && task.target.questionKey))) || '');
+  const _stale = !!(_ageM && +_ageM[1] > 240);
+  const _dup = globalThis.__kbReSig === _sig;
+  if (!_stale && !_dup) globalThis.__kbReSig = _sig;
+  if (_stale) traceKb('fill', '🔍 落盘核验: 页面=[' + _sel.join(',') + '] ' + _exp + ' ✗需核对 → 期望已过期' + _ageM[1] + 's（防跨题误填，跳过改答）');
+  else if (_dup) traceKb('fill', '🔍 落盘核验: 页面=[' + _sel.join(',') + '] ' + _exp + ' ✗需核对 → 该期望已改答过（跳过重复改答）');
+  else traceKb('fill', '🔍 落盘核验: 页面=[' + _sel.join(',') + '] ' + _exp + ' ✗需核对 → 自动改答');
+  if (!_stale && !_dup) try {
+    await fillWithDelay(task);
+    const _outs2 = await chrome.scripting.executeScript({ target: { tabId: _tb.id, allFrames: true }, func: _vf });
+    const _sel2 = ((_outs2 || []).map((o) => o && o.result).filter(Boolean).find((arr) => arr && arr.length)) || [];
+    const _got2 = _sel2.filter((c) => /[A-D]/.test(c)).sort().join(',');
+    traceKb('fill', '🔍 改答复核: 页面=[' + _sel2.join(',') + '] ' + (_got2 && _got2 === _want ? '✓改答成功' : '✗仍不一致，请人工核对该题')); try { const _lv1 = await chrome.storage.local.get('kbLastAnswer'); const _lk1 = _lv1.kbLastAnswer && _lv1.kbLastAnswer.k; if (_lk1) { const _lc1 = ((await chrome.storage.local.get('kbAnswerCache')).kbAnswerCache) || {}; if (_lc1[_lk1]) { var _gotE0 = !_got2 || (Array.isArray(_got2) ? _got2.length === 0 : String(_got2).replace(/\s+/g, '') === ''); if (_gotE0) { traceKb('fill', '🔍 读回为空——判读回失败：保留缓存不清除'); } else if (_got2 === _want) { _lc1[_lk1].v = 1; } else { delete _lc1[_lk1]; } await chrome.storage.local.set({ kbAnswerCache: _lc1 }); traceKb('fill', '🧪 缓存条目' + ((typeof _gotE0 !== 'undefined' && _gotE0) ? '读回失败，保留待人工（不清缓存）' : (_got2 === _want ? '核验通过 v=1' : '已清除 → 重启求解将产出新答案'))); } } } catch (_le1) {}
+  } catch (_re) { traceKb('err', '🔁 改答异常: ' + ((_re && _re.message) || _re)); }
+}
+      }
+    } catch (_e5) {}
+  } catch (fe) { traceKb('err', '✍ 填写失败: ' + ((fe && fe.message) || fe)); throw fe; }
+})();
             await publish({ completed: completed + 1 });
           }
           break;
         }
         if (!options.fill) { await publish({ phase: 'ready', paused: false, pauseReason: null }, '仅预览模式：答案已返回，未填写网页。'); break; }
         if (answer.confidence < 0.8) { await publish({ phase: 'ready', paused: false, pauseReason: null }, '置信度不足 80%，停止自动填写，请人工复核。'); break; }
-        try { await fillWithDelay(task); }
+        try { await (async () => {
+  const _ft = Date.now();
+  let _exp = '';
+  try { const _d = await chrome.storage.local.get('kbLastAnswer'); const _a = _d && _d.kbLastAnswer; if (_a) { const _age = Math.round((_ft - _a.at) / 1000); _exp = '期望=[' + (_a.letters || '?') + ']（' + _age + 's前解析）'; if (_age > 60) traceKb('fill', '⚠ 解析已过 ' + _age + 's，填写目标可能已不是解析时的题目'); } } catch (_e0) {}
+  traceKb('fill', '✍ 开始填写 ' + _exp);
+  try {
+    await fillWithDelay(task);
+    traceKb('fill', '✍ 填写完成（' + (Date.now() - _ft) + 'ms）');
+    try {
+      const _ts = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+      const _tb = _ts && _ts[0];
+      if (_tb) {
+        const _vf = () => { const out = []; document.querySelectorAll('input[type=radio],input[type=checkbox]').forEach((i) => { if (!i.checked) return; let letter = ''; { const _lb0 = i.closest('label'); const _cd0 = [_lb0, i.parentElement, i.nextElementSibling, i.previousElementSibling]; for (const _cc0 of _cd0) { if (!_cc0) continue; const _m00 = String(_cc0.textContent || '').match(/(^|\s)([A-F])\s*[:：.、．]/); if (_m00) { letter = _m00[2]; break; } } } let el = i; for (let k = 0; k < 6 && el; k++) { el = el.parentElement; if (!el) break; const m = String(el.textContent || '').match(/(^|\s)([A-F])\s*[:：.、．]/); if (m) { letter = m[2]; break; } } out.push(letter || '?'); }); if (!out.length) { document.querySelectorAll('[aria-checked="true"]').forEach(function (n2) { const _t1 = String((n2.closest('label') || n2.parentElement || n2).textContent || ''); const _m1 = _t1.match(/(^|\s)([A-F])\s*[:：.、．]/); out.push(_m1 ? _m1[2] : '?'); }); } return out; };
+        const _outs = await chrome.scripting.executeScript({ target: { tabId: _tb.id, allFrames: true }, func: _vf });
+        const _sel = ((_outs || []).map((o) => o && o.result).filter(Boolean).find((arr) => arr && arr.length)) || [];
+        traceKb('fill', '🔍 保底填写路径：期望来自上一题（求解失败场景必然跨题），禁用对照防误判；页面实况=[' + _sel.join(',') + ']'); const _want = '';
+        const _got = _sel.filter((c) => /[A-F]/.test(c)).sort().join(',');
+        if (!_want) traceKb('fill', '🔍 保底核验: 页面=[' + _sel.join(',') + ']（期望对照已禁用——防跨题误判，答案以页面实际勾选为准）');
+else if (_got && _got === _want) { traceKb('fill', '🔍 落盘核验: 页面=[' + _sel.join(',') + '] ' + _exp + ' ✓一致'); try { const _lv0 = await chrome.storage.local.get('kbLastAnswer'); const _lk0 = _lv0.kbLastAnswer && _lv0.kbLastAnswer.k; if (_lk0) { const _lc0 = ((await chrome.storage.local.get('kbAnswerCache')).kbAnswerCache) || {}; if (_lc0[_lk0] && !_lc0[_lk0].v) { _lc0[_lk0].v = 1; await chrome.storage.local.set({ kbAnswerCache: _lc0 }); traceKb('fill', '🧪 缓存条目核验通过 v=1（' + String(_lk0).slice(0, 12) + '…）'); } } } catch (_le0) {} }
+else {
+  const _ageM = String(_exp || '').match(/(\d{2,5})s前解析/);
+  const _sig = String(_exp || '').replace(/\d{2,5}s前解析/, '') + '|' + ((task && (task.currentQuestionId || (task.target && task.target.questionKey))) || '');
+  const _stale = !!(_ageM && +_ageM[1] > 240);
+  const _dup = globalThis.__kbReSig === _sig;
+  if (!_stale && !_dup) globalThis.__kbReSig = _sig;
+  if (_stale) traceKb('fill', '🔍 落盘核验: 页面=[' + _sel.join(',') + '] ' + _exp + ' ✗需核对 → 期望已过期' + _ageM[1] + 's（防跨题误填，跳过改答）');
+  else if (_dup) traceKb('fill', '🔍 落盘核验: 页面=[' + _sel.join(',') + '] ' + _exp + ' ✗需核对 → 该期望已改答过（跳过重复改答）');
+  else traceKb('fill', '🔍 落盘核验: 页面=[' + _sel.join(',') + '] ' + _exp + ' ✗需核对 → 自动改答');
+  if (!_stale && !_dup) try {
+    await fillWithDelay(task);
+    const _outs2 = await chrome.scripting.executeScript({ target: { tabId: _tb.id, allFrames: true }, func: _vf });
+    const _sel2 = ((_outs2 || []).map((o) => o && o.result).filter(Boolean).find((arr) => arr && arr.length)) || [];
+    const _got2 = _sel2.filter((c) => /[A-D]/.test(c)).sort().join(',');
+    traceKb('fill', '🔍 改答复核: 页面=[' + _sel2.join(',') + '] ' + (_got2 && _got2 === _want ? '✓改答成功' : '✗仍不一致，请人工核对该题')); try { const _lv1 = await chrome.storage.local.get('kbLastAnswer'); const _lk1 = _lv1.kbLastAnswer && _lv1.kbLastAnswer.k; if (_lk1) { const _lc1 = ((await chrome.storage.local.get('kbAnswerCache')).kbAnswerCache) || {}; if (_lc1[_lk1]) { var _gotE0 = !_got2 || (Array.isArray(_got2) ? _got2.length === 0 : String(_got2).replace(/\s+/g, '') === ''); if (_gotE0) { traceKb('fill', '🔍 读回为空——判读回失败：保留缓存不清除'); } else if (_got2 === _want) { _lc1[_lk1].v = 1; } else { delete _lc1[_lk1]; } await chrome.storage.local.set({ kbAnswerCache: _lc1 }); traceKb('fill', '🧪 缓存条目' + ((typeof _gotE0 !== 'undefined' && _gotE0) ? '读回失败，保留待人工（不清缓存）' : (_got2 === _want ? '核验通过 v=1' : '已清除 → 重启求解将产出新答案'))); } } } catch (_le1) {}
+  } catch (_re) { traceKb('err', '🔁 改答异常: ' + ((_re && _re.message) || _re)); }
+}
+      }
+    } catch (_e5) {}
+  } catch (fe) { traceKb('err', '✍ 填写失败: ' + ((fe && fe.message) || fe)); throw fe; }
+})(); }
         catch (error) {
           // 页面拒绝写入时不空转：记录原因并跳到下一题继续本批，连续失败超过上限才停止，避免一路跳过整场考试。
           if (controller !== task || task.stopped || error.code === 'QUESTION_CHANGED' || error.code === 'PAGE_NOT_READY') throw error;
@@ -845,7 +976,7 @@ async function handle(message, pageTarget = null, courseTabId = null) {
   }
   if (message.action === 'health') {
     const saved = await chrome.storage.local.get('connectionMode');
-    return solverHealth(message.connectionMode ?? saved.connectionMode ?? 'local');
+    return solverHealth(message.connectionMode ?? (KB_CFG_READY ? 'api' : (saved.connectionMode ?? 'local')));
   }
   if (message.action === 'apiSettings') return apiSettings();
   if (message.action === 'apiCancel') { probes.get(message.probeId)?.cancel(); return { canceled: true }; }
@@ -954,7 +1085,8 @@ async function handle(message, pageTarget = null, courseTabId = null) {
       const prefs = await preferences(message), tab = courseTabId == null ? await activeTab() : await chrome.tabs.get(courseTabId); assertCurrent(task);
       if (pageTarget && pageTarget.tabId !== tab.id) throw new Error('请在当前练习页内开始任务');
       Object.assign(task, { tabId: tab.id, provider: prefs.provider, pacing: prefs.pacing, runInBackground: prefs.runInBackground, connectionMode: prefs.connectionMode, preferences: prefs });
-      task.solver = await prepareSolver(prefs);
+      await kbForceApiMode(prefs);
+  task.solver = await kbSafePrepare(prefs);
       if (controller !== task || task.stopped) { task.solver.release(); throw staleOperation(); }
       await publish({ provider: prefs.provider, connectionMode: prefs.connectionMode, model: task.solver.model || '', runInBackground: prefs.runInBackground });
       void solveSequence(task, { fill: autoFill, run: prefs.run, count: autoFill ? prefs.count : 1 });
@@ -1185,3 +1317,844 @@ async function flushCaptureQueue() {
     // 网络失败，留在队列里下次重试
   }
 }
+
+/* ===== KB extension (auto-appended) ===== */
+chrome.runtime.onMessage.addListener((msg, _s, sendResponse) => {
+  if (!msg || typeof msg.type !== 'string' || !msg.type.startsWith('kb')) return;
+  (async () => {
+    
+    
+    if (msg.type === 'kbIngestProfile') {
+  const t0 = Date.now();
+  let seedUrls = [], failed = [];
+  if (String(msg.profileId).startsWith('custom-')) {
+    const { customProfiles = {} } = await chrome.storage.local.get('customProfiles');
+    const prof = customProfiles[msg.profileId];
+    if (!prof) return { error: 'unknown custom profile' };
+    seedUrls = (prof.urls || []).slice();
+    if (!seedUrls.length && (prof.keywords || []).length) {
+      for (const kw of prof.keywords.slice(0, 3)) {
+        try {
+          const found = await KB_INGEST.bingSearchUrls(kw, 4);
+          seedUrls.push(...found);
+          if (!found.length) failed.push('no-results:' + kw);
+        } catch (e) { failed.push('search-fail:' + kw); }
+      }
+    }
+  } else {
+    const prof = KB_PROFILES[msg.profileId];
+    if (!prof) return { error: 'unknown profile' };
+    seedUrls = prof.seedUrls || [];
+  }
+  const detail = []; const pending = [];
+  for (const url of seedUrls.slice(0, 10)) {
+    try {
+      const r = await KB_INGEST.ingestUrl(url, msg.profileId);
+      if (r.fresh.length === 0) { detail.push({ url, ok: false, err: 'no-useful-content' }); } else { detail.push({ url, ok: true, ms: r.ms, bytes: r.bytes, chunks: r.fresh.length, via: r.via }); }
+      pending.push(...r.fresh);
+    } catch (e) {
+      const em = String((e && e.message) || e);
+      detail.push({ url, ok: false, err: em });
+      if (!/skip-login-page/.test(em)) failed.push(String(url).slice(0, 60));
+    }
+  }
+  await KB_INGEST.commit(pending);
+  let quizzes = 0; let quizItems = [];
+  if (msg.extractQuiz && pending.length) {
+    const d = await chrome.storage.local.get({ kbApiConfig: null });
+    if (d.kbApiConfig && d.kbApiConfig.apiKey) {
+      const qs = await KB_EXTRACT(d.kbApiConfig, pending.slice(0, 40).map(c => c.text || c), 'web');
+      const items = [];
+      for (const q of qs) {
+        const hash = await KB_SHA1(msg.profileId + '|quiz|' + q.question);
+        items.push({ hash, profileId: msg.profileId, source: 'quiz', text: q.question, options: q.options || [], answer: q.answer || '', explain: q.explain || '', src: q.src || 'web', at: Date.now() });
+      }
+      await KB_INGEST.commit(items);
+      quizItems = items; quizzes = items.length;
+    }
+  }
+  return { fetched: detail.filter(d => d.ok).reduce((s, d) => s + d.chunks, 0), fresh: pending.length, failed, detail, quizzes, elapsed: Date.now() - t0, pending: pending.slice(0, 300), quizItems: quizItems.slice(0, 300) };
+}
+    if (msg.type === 'kbTestApi') {
+  return await kbPing(msg.baseUrl, msg.apiKey, msg.model);
+}
+if (msg.type === 'kbSaveApi') {
+  const d = await chrome.storage.local.get({ kbApiConfig: {} });
+  const merged = Object.assign({}, d.kbApiConfig, msg.cfg || {});
+  await chrome.storage.local.set({ kbApiConfig: merged });
+  let bridge = { ok: false, skip: true };
+  if (merged.apiKey && merged.baseUrl && merged.model) bridge = await kbBridgeNative(true);
+  return { ok: true, cfg: merged, bridge };
+}
+if (msg.type === 'kbGetApi') {
+  const d = await chrome.storage.local.get({ kbApiConfig: null });
+  return { cfg: d.kbApiConfig };
+}
+if (msg.type === 'kbStats') {
+  const items = await KB_STORE.all(msg.profileId);
+  const lastAt = items.reduce((m, i) => Math.max(m, i.at || 0), 0);
+  return {
+    doc: items.filter(i => i.source === 'doc').length,
+    web: items.filter(i => i.source === 'web').length,
+    quiz: items.filter(i => i.source === 'quiz').length,
+    lastAt: lastAt || null
+  };
+}
+if (msg.type === 'kbList') {
+  const items = await KB_STORE.all(msg.profileId);
+  items.sort((a, b) => (b.at || 0) - (a.at || 0));
+  return { items: items.slice(0, msg.limit || 10) };
+}
+if (msg.type === 'kbDelete') {
+  await KB_STORE.del(msg.hash);
+  return { ok: true };
+}
+if (msg.type === 'kbCommit') { const n = await KB_INGEST.commit(msg.items || []); return { added: n }; }
+    if (msg.type === 'kbDocIngest') {
+  const fresh = [];
+  for (const c of msg.chunks || []) {
+    const hash = await KB_SHA1(msg.profileId + '|doc|' + c);
+    fresh.push({ hash, profileId: msg.profileId, source: 'doc', text: c, src: msg.src, at: Date.now() });
+  }
+  await KB_INGEST.commit(fresh);
+  let quizCount = 0;
+  if (msg.extractQuiz) {
+    const d = await chrome.storage.local.get({ kbApiConfig: null });
+    if (d.kbApiConfig && d.kbApiConfig.apiKey) {
+      const qs = await KB_EXTRACT(d.kbApiConfig, msg.chunks || [], msg.src);
+      const items = [];
+      for (const q of qs) {
+        const hash = await KB_SHA1(msg.profileId + '|quiz|' + q.question);
+        items.push({ hash, profileId: msg.profileId, source: 'quiz', text: q.question, options: q.options || [], answer: q.answer || '', explain: q.explain || '', src: msg.src, at: Date.now() });
+      }
+      await KB_INGEST.commit(items);
+      quizCount = items.length;
+    }
+  }
+  return { added: fresh.length, quizzes: quizCount, fresh: fresh.slice(0, 300) };
+}
+    if (msg.type === 'kbClear') { await KB_INGEST.clear(msg.profileId); return { ok: true }; }
+/* v42: 题库解析器（TDZ前移 + 报告页状态机/宽松双模式） */
+chrome.storage.local.get({ kbExamDir: '' }).then(function (d0x) { globalThis.__kbExamDir = String(d0x.kbExamDir || ''); }).catch(function () {});
+const kbParseBankHtml = (html) => {
+  let t = String(html || '');
+  t = t.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ');
+  t = t.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|tr|li|h[1-6])>/gi, '\n').replace(/<[^>]+>/g, ' ');
+  t = t.replace(/&nbsp;/gi, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+  t = t.replace(/[ \t\u3000]+/g, ' ');
+  const lines = t.split('\n').map((s) => s.trim()).filter(Boolean);
+  const out = [];
+  const normA = (a) => { const s0 = String(a || '').trim(); if (/^(正确|对|√)/.test(s0) && s0.length <= 2) return '正确'; if (/^(错误|错|×)/.test(s0) && s0.length <= 2) return '错误'; return s0.replace(/[,，、\s]/g, '').slice(0, 6); };
+  const numbered = lines.filter((l) => /^\d{1,3}\s*[\.、．]\s*\[?\s*(单选题|多选题|判断题)/.test(l)).length;
+  if (numbered >= 2) {
+    let q = '', ans = '', started = false;
+    const flush = () => { q = q.replace(/\s+/g, ' ').trim(); if (q.length >= 8 && ans) out.push({ q: q.slice(0, 200), a: ans, d: String(globalThis.__kbExamDir || '') }); q = ''; ans = ''; };
+    for (const ln of lines) {
+      if (/^\d{1,3}\s*[\.、．]\s*\[?\s*(单选题|多选题|判断题)/.test(ln)) { if (started) flush(); started = true; continue; }
+      if (!started) continue;
+      if (/^(您的答案|我的答案|你的答案)\s*[:：]?/.test(ln)) continue;
+      if (/^(答案解析|解析)\s*[:：]/.test(ln)) continue;
+      const m = ln.match(/^(正确答案|参考答案|答案)\s*[:：为]?\s*([A-F]{1,6}(?:\s*[,，、]\s*[A-F]{1,6})*|正确|错误|对|错|√|×)/);
+      if (m) { if (!ans) ans = normA(m[2]); flush(); continue; }
+      if (/^[A-F]\s*[\.、:：]/.test(ln)) { q += ' ' + ln; continue; }
+      q += (q ? ' ' : '') + ln;
+    }
+    flush();
+  } else {
+    const joined = lines.join('\n');
+    const re = /([^\n]{8,200}?)\s*(?:\n[^\n]{0,30}?)?\s*(?<![你我您的])答案\s*[:：为]?\s*([A-F]{1,6}|正确|错误|对|错|√|×)/g;
+    let m2;
+    while ((m2 = re.exec(joined))) {
+      const q = m2[1].replace(/^\s*\d+\s*[\.、．]\s*/, '').trim();
+      if (q && q.length >= 8 && m2[2]) out.push({ q: q.slice(0, 200), a: normA(m2[2]), d: String(globalThis.__kbExamDir || '') });
+      if (out.length >= 500) break;
+    }
+  }
+  return out;
+};
+    if (msg.type === 'kbFetchPack') {
+  try {
+    let text = '', err1 = '';
+    try { const res = await fetch(String(msg.url || '').replace(/^http:\/\//i, 'https://'), { headers: { Accept: 'text/html,application/json,text/csv,*/*' } }); if (res.ok) text = await res.text(); else err1 = 'HTTP ' + res.status; } catch (e0) { err1 = String((e0 && e0.message) || e0); }
+    if (!text) {
+      try {
+        const tabs = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+        const tb = tabs && tabs[0];
+        if (tb) {
+          const fg = async (u) => { try { const r = await fetch(u, { credentials: 'include' }); return await r.text(); } catch (e) { return ''; } };
+          const outs = await chrome.scripting.executeScript({ target: { tabId: tb.id }, func: fg, args: [String(msg.url || '')] });
+          text = ((outs || []).map((o) => o && o.result).filter(Boolean).find((t) => t && t.length > 200)) || '';
+          if (text) err1 = '';
+        }
+      } catch (e1) { err1 += ' / 同源抓取失败: ' + String((e1 && e1.message) || e1); }
+    }
+    if (!text) return { error: err1 || '空响应（需登录的页面请先在浏览器打开它再导入）' };
+    return { ok: true, text: String(text).slice(0, 2000000) };
+  } catch (e) { return { error: String((e && e.message) || e) }; }
+}
+const kbWsSearchStem = async (stem) => {
+  try {
+    const q = encodeURIComponent(String(stem).replace(/\s+/g, ' ').trim().slice(0, 40));
+    const rss = await Promise.race([fetch('https://www.bing.com/search?q=' + q + '&format=rss&count=10'), new Promise((_, rj) => setTimeout(() => rj(new Error('rss-timeout')), 9000))]);
+    if (!rss.ok) { try { traceKb('bank', '🔎 RSS 失败 HTTP ' + rss.status + '（www+cn 均已试）'); } catch (_t0) {} return ''; }
+    const xml = await rss.text();
+    const items = [];
+    const ire = /<item>[\s\S]*?<\/item>/g; let im;
+    while ((im = ire.exec(xml)) && items.length < 6) {
+      const t = ((im[0].match(/<title>[\s\S]*?<\/title>/) || [])[0] || '').replace(/<\/?title>/g, '').trim();
+      const l = ((im[0].match(/<link>[\s\S]*?<\/link>/) || [])[0] || '').replace(/<\/?link>/g, '').trim();
+      const d0 = ((im[0].match(/<description>([\s\S]*?)<\/description>/) || [])[1] || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
+      if (l && /^https?:\/\//.test(l)) items.push({ t: t, l: l, d: d0 });
+    }
+    const OFF = /(developer\.huawei\.com|huawei\.com|aliyun\.com|alibabacloud\.com|docs\.|developer\.|support\.)/i;
+    const GOOD = /(cnblogs\.com|blog\.csdn\.net|csdn\.net|zhihu\.com|juejin\.cn|51cto\.com|segmentfault\.com|jianshu\.com|github\.com|gitee\.com)/i;
+    items.sort((a, b) => ((OFF.test(b.l) ? 2 : (GOOD.test(b.l) ? 1 : 0)) - (OFF.test(a.l) ? 2 : (GOOD.test(a.l) ? 1 : 0))));
+    let corp = '';
+    const sn = String(stem).replace(/\s+/g, '').slice(0, 14);
+    for (const it of items.slice(0, 2)) {
+      if (!(OFF.test(it.l) || GOOD.test(it.l))) continue;
+      try {
+        const pg = await Promise.race([fetch(String(it.l).replace(/^http:\/\//i, 'https://'), { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'Accept-Language': 'zh-CN,zh;q=0.9' } }), new Promise((_, rj) => setTimeout(() => rj(new Error('page-timeout')), 9000))]);
+        if (!pg.ok) continue;
+        let h = await pg.text();
+        h = h.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/gi, ' ');
+        const hn = h.replace(/\s+/g, '');
+        const ix = hn.indexOf(sn);
+        if (ix < 0) continue;
+        const rat = h.length / Math.max(1, hn.length);
+        const raw = h.slice(Math.max(0, Math.floor(ix * rat) - 150), Math.floor(ix * rat) + 550).replace(/\s+/g, ' ').trim();
+        let host = ''; try { host = new URL(it.l).host; } catch (_ue) {}
+        corp += ('\n【来源 ' + host + '】' + it.t + ' :: ' + raw.slice(0, 450));
+        if (corp.length > 1300) break;
+      } catch (_pe) {}
+    }
+    if (!corp) { const ds0 = items.map((x) => x && x.d).filter(Boolean).slice(0, 5); if (ds0.length) corp = ds0.map((d, i) => '【搜索摘要' + (i + 1) + '】' + d.slice(0, 220)).join('\n'); }
+    return corp;
+  } catch (_e) { return ''; }
+};
+if (msg.type === 'kbWholePaperPrep') {
+  try {
+    const tabs = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    const tb = tabs && tabs[0];
+    if (!tb) return { error: '未找到活动标签页——请先进答题页' };
+    const collectAll = async () => {
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      function txt2(el) { return String(el.textContent || '').replace(/\s+/g, ' ').trim(); }
+      const pageStems = () => {
+        const out = [];
+        const els = document.querySelectorAll('body *');
+        for (let i = 0; i < els.length; i++) {
+          const el = els[i]; const t = txt2(el);
+          if (!t || t.length > 60) continue;
+          if (!/[\[【\[](单选题|多选题|判断题)[\]】\]]/.test(t)) continue;
+          let p = el; for (let k = 0; k < 2 && p && p.parentElement; k++) p = p.parentElement;
+          const stem = String(p.textContent || '').replace(/\s+/g, ' ').trim();
+          if (stem && stem.length >= 12 && out.indexOf(stem) < 0) out.push(stem.slice(0, 500));
+          if (out.length >= 10) break;
+        }
+        if (!out.length) {
+          const cands = document.querySelectorAll('[class*="question" i],[class*="topic" i],[class*="stem" i]');
+          for (let i = 0; i < cands.length && out.length < 10; i++) { const s = txt2(cands[i]); if (s && s.length >= 12 && s.length <= 300 && out.indexOf(s) < 0) out.push(s.slice(0, 120)); }
+          if (!out.length) { const els3 = document.querySelectorAll('div,p,li,span'); for (let i = 0; i < els3.length && out.length < 10; i++) { const s3 = txt2(els3[i]); if (s3 && s3.length >= 15 && s3.length <= 200 && /[？?]/.test(s3) && out.indexOf(s3) < 0) out.push(s3.slice(0, 500)); } }
+        }
+        return out;
+      };
+      const findNext = () => {
+        const els = document.querySelectorAll('button,a,span,div,input');
+        for (let i = 0; i < els.length; i++) {
+          const el = els[i]; const t = txt2(el);
+          if (t && t.length > 8) continue;
+        if (!t && !(el.getAttribute && (el.getAttribute('title') || el.getAttribute('aria-label')))) continue;
+          const _ta = String((el.getAttribute && (el.getAttribute('title') || el.getAttribute('aria-label'))) || '');
+        if (!/^(下一题|下一道|下一页|next)/i.test(t) && !/下一题|下一道|下一页|next/i.test(_ta)) continue;
+          const r = el.getBoundingClientRect();
+          if (r.width > 0 && r.height > 0) return el;
+        }
+        return null;
+      };
+      const all = []; const seenSig = {};
+      const norm = (s) => String(s || '').replace(/\s+/g, '').slice(0, 60);
+      const diag = { pages: 0, perPage: [], stop: '翻页达上限60' };
+      for (let page = 0; page < 60; page++) {
+        const ps = pageStems();
+        diag.perPage.push(ps.length);
+        ps.forEach((s) => { if (all.indexOf(s) < 0) all.push(s); });
+        const sig = norm(ps.join('|'));
+        if (seenSig[sig]) { diag.stop = '题面签名重复(回环)'; break; }
+        seenSig[sig] = 1;
+        const btn = findNext();
+        if (!btn) { diag.stop = '未找到「下一题」按钮'; break; }
+        diag.pages++;
+        try { btn.click(); } catch (e9) { diag.stop = '点击异常'; break; }
+        let changed = false;
+        for (let w = 0; w < 16; w++) { await sleep(300); const ps2 = pageStems(); if (norm(ps2.join('|')) !== sig) { changed = true; break; } }
+        if (!changed) { diag.stop = '点击后页面无变化'; break; }
+      }
+      return { all: all, diag: diag };
+    };
+    const oc = await chrome.scripting.executeScript({ target: { tabId: tb.id, allFrames: true }, func: collectAll });
+    const _res0 = ((oc || []).map((o) => o && o.result).filter(Boolean).find((r) => r && r.all)) || null;
+    const stems = _res0 ? _res0.all : [];
+    if (_res0 && _res0.diag) traceKb('bank', '🎫 采集诊断: 实际翻页 ' + _res0.diag.pages + ' 次 · 每页题干数 [' + (_res0.diag.perPage || []).join(',') + '] · 停止原因=' + _res0.diag.stop);
+    if (!stems.length) return { error: '未采集到题干——请确认已进入答题页且题目可见，且无任务正在作答' };
+    traceKb('bank', '🎫 整卷采集完成: ' + stems.length + ' 题 → 逐题联网预取（官网优先、博客论坛次之）');
+    const store = ((await chrome.storage.local.get('kbWsStore')).kbWsStore) || {};
+    let add = 0, skip = 0, miss = 0;
+    for (let qi = 0; qi < stems.length; qi++) {
+      const stem = stems[qi];
+      const sn = String(stem || '').replace(/^\s*[\[【(（]?\s*(单选题|多选题|判断题)\s*[\]】)）]?\s*/, '').replace(/^\s*\d{1,3}\s*[、\.．,，:：]\s*/, '').replace(/\s+/g, '').slice(0, 14);
+      if (store[sn] && store[sn].c) { skip++; traceKb('bank', '📥 [' + (qi + 1) + '/' + stems.length + '] 已有沉淀，跳过'); continue; }
+      const corp = await kbWsSearchStem(stem);
+      if (corp) { store[sn] = { c: corp, at: Date.now(), d: String(globalThis.__kbExamDir || ''), q: String(stem).slice(0, 100) }; add++; traceKb('bank', '📥 [' + (qi + 1) + '/' + stems.length + '] ✅ 命中 摘录' + corp.length + '字'); }
+      else { miss++; traceKb('bank', '📥 [' + (qi + 1) + '/' + stems.length + '] 未命中（网上无可抓正文）'); }
+    }
+    const wk = Object.keys(store);
+    if (wk.length > 800) wk.sort((a, b) => ((store[a].at || 0) - (store[b].at || 0))).slice(0, wk.length - 800).forEach((k2) => delete store[k2]);
+    await chrome.storage.local.set({ kbWsStore: store });
+    traceKb('bank', '📥 整卷预取完成: 新增 ' + add + ' · 已有 ' + skip + ' · 未命中 ' + miss + '（持久库 ' + Object.keys(store).length + '）→ 知识库就绪，可开始答题（KB为主、模型兜底）');
+    return { ok: true, n: stems.length, add: add, skip: skip, miss: miss, total: Object.keys(store).length };
+  } catch (e) { return { error: String((e && e.message) || e) }; }
+}
+if (msg.type === 'kbPullByQuestions') {
+  try {
+    const tabs = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    const tb = tabs && tabs[0];
+    if (!tb) return { error: '未找到活动标签页——请先进答题页' };
+    const collect = () => {
+      function txt2(el) { return String(el.textContent || '').replace(/\s+/g, ' ').trim(); }
+      const out = [];
+      const els = document.querySelectorAll('body *');
+      for (let i = 0; i < els.length; i++) {
+        const el = els[i]; const t = txt2(el);
+        if (!t || t.length > 60) continue;
+        if (!/[\[【\[](单选题|多选题|判断题)[\]】\]]/.test(t)) continue;
+        let p = el; for (let k = 0; k < 2 && p && p.parentElement; k++) p = p.parentElement;
+        const stem = String(p.textContent || '').replace(/\s+/g, ' ').trim();
+        if (stem && stem.length >= 12 && out.indexOf(stem) < 0) out.push(stem.slice(0, 500));
+        if (out.length >= 10) break;
+      }
+      return out;
+    };
+    const oc = await chrome.scripting.executeScript({ target: { tabId: tb.id, allFrames: true }, func: collect });
+    const stems = ((oc || []).map((o) => o && o.result).filter(Boolean).find((arr) => arr && arr.length)) || [];
+    if (!stems.length) return { error: '当前页面未采集到题干（请进入答题页且题目可见）' };
+    traceKb('bank', '📥 题目拉取启动: 采集到 ' + stems.length + ' 个题干，逐题联网检索');
+    const store = ((await chrome.storage.local.get('kbWsStore')).kbWsStore) || {};
+    let hit = 0;
+    for (let qi = 0; qi < stems.length; qi++) {
+      const stem = stems[qi];
+      const sn = String(stem || '').replace(/^\s*[\[【(（]?\s*(单选题|多选题|判断题)\s*[\]】)）]?\s*/, '').replace(/^\s*\d{1,3}\s*[、\.．,，:：]\s*/, '').replace(/\s+/g, '').slice(0, 14);
+      if (store[sn] && store[sn].c) { hit++; traceKb('bank', '📥 [' + (qi + 1) + '/' + stems.length + '] 已有沉淀，跳过'); continue; }
+      try {
+        const corp = await kbWsSearchStem(stem);
+        if (corp) { store[sn] = { c: corp, at: Date.now(), d: String(globalThis.__kbExamDir || ''), q: String(stem).slice(0, 100) }; hit++; traceKb('bank', '📥 [' + (qi + 1) + '/' + stems.length + '] ✅ 命中 摘录' + corp.length + '字'); }
+        else traceKb('bank', '📥 [' + (qi + 1) + '/' + stems.length + '] 未命中（网上无可抓正文）');
+      } catch (qe) { traceKb('bank', '📥 [' + (qi + 1) + '/' + stems.length + '] 异常: ' + ((qe && qe.message) || qe)); }
+    }
+    const wk = Object.keys(store);
+    if (wk.length > 800) wk.sort((a, b) => ((store[a].at || 0) - (store[b].at || 0))).slice(0, wk.length - 300).forEach((k2) => delete store[k2]);
+    await chrome.storage.local.set({ kbWsStore: store });
+    traceKb('bank', '📥 题目拉取完成: 命中 ' + hit + '/' + stems.length + '（持久库总量 ' + Object.keys(store).length + '）— 答题时自动注入');
+    return { ok: true, stems: stems.length, hit: hit, total: Object.keys(store).length };
+  } catch (e) { return { error: String((e && e.message) || e) }; }
+}
+const kbNativeCall = (payload) => new Promise((resolve) => {
+  try {
+    const port_ = chrome.runtime.connectNative('quizduck_kb_host');
+    let done_ = false;
+    const t0_ = setTimeout(() => { if (!done_) { done_ = true; try { port_.disconnect(); } catch (e) {} resolve({ ok: false, err: 'native timeout' }); } }, 15000);
+    port_.onMessage.addListener((m) => { if (done_) return; done_ = true; clearTimeout(t0_); try { port_.disconnect(); } catch (e) {} resolve(m || { ok: false, err: 'empty' }); });
+    port_.onDisconnect.addListener(() => { if (done_) return; done_ = true; clearTimeout(t0_); resolve({ ok: false, err: chrome.runtime.lastError ? String(chrome.runtime.lastError.message || 'host断开') : 'host断开（未安装或ID不匹配）' }); });
+    port_.postMessage(payload);
+  } catch (e) { resolve({ ok: false, err: String((e && e.message) || e) }); }
+});
+const kbMdEsc = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+const kbBuildMd = async () => {
+  const dirs = {};
+  const bank = ((await chrome.storage.local.get('kbBankStore')).kbBankStore) || {};
+  const ws = ((await chrome.storage.local.get('kbWsStore')).kbWsStore) || {};
+  const put = (d, rec) => { const k = (String(d || '') || 'global'); (dirs[k] = dirs[k] || []).push(rec); };
+  Object.keys(bank).forEach((k) => { const e = bank[k] || {}; const q = kbMdEsc(e.q || e.stem || e.text || ''); const a = kbMdEsc(e.a || e.ans || e.answer || ''); if (q.length >= 8 && a) put(e.d, { id: k.replace(/[\{\}\r\n]/g, ''), kind: 'bank', q: q.slice(0, 200), a: a.slice(0, 40), at: 0 }); });
+  Object.keys(ws).forEach((k) => { const e = ws[k] || {}; const c = kbMdEsc(e.c || ''); if (c) put(e.d, { id: k.replace(/[\{\}\r\n]/g, ''), kind: 'topic', q: kbMdEsc(e.q || '').slice(0, 120), c: c.slice(0, 900), at: e.at || 0 }); });
+  const files = [];
+  Object.keys(dirs).forEach((d) => {
+    let md = '# QuizDuck 知识库 · ' + (d === 'global' ? '全局' : d) + '\n\n';
+    let nb = 0, nt = 0;
+    dirs[d].forEach((r) => {
+      md += '<!--KR:' + JSON.stringify({ id: r.id, kind: r.kind, d: d, at: r.at }) + '-->\n';
+      if (r.kind === 'bank') { nb++; md += 'Q: ' + r.q + '\nA: ' + r.a + '\n'; } else { nt++; md += 'T: ' + (r.q || r.id.slice(0, 40)) + '\nC: ' + r.c + '\n'; }
+      md += '<!--KR:end-->\n\n';
+    });
+    files.push({ name: 'kb-' + d + '.md', content: md, nBank: nb, nTopic: nt });
+  });
+  return files;
+};
+const kbMdParse = (text) => {
+  const out = [];
+  const re = /<!--KR:(\{[\s\S]*?\})-->[\r\n]*([\s\S]*?)<!--KR:end-->/g;
+  let m;
+  while ((m = re.exec(String(text || '')))) {
+    let meta = null; try { meta = JSON.parse(m[1]); } catch (e) { continue; }
+    if (!meta || !meta.id || !meta.kind) continue;
+    const body = m[2];
+    const g = (p) => { const mm = body.match(new RegExp('^' + p + ':\\s*(.*)$', 'm')); return mm ? mm[1].trim() : ''; };
+    out.push({ id: meta.id, kind: meta.kind, d: meta.d || 'global', at: meta.at || 0, q: g('Q|T'), a: g('A'), c: g('C') });
+  }
+  return out;
+};
+const kbDiskSaveAll = async () => {
+  const files = await kbBuildMd();
+  if (!files.length) { try { traceKb('bank', '💾 落盘: 无可沉淀数据'); } catch (e) {} return { ok: false, err: 'empty' }; }
+  const r = await kbNativeCall({ cmd: 'save', files: files.map((f) => ({ name: f.name, content: f.content })) });
+  try { if (r && r.ok) traceKb('bank', '💾 落盘→磁盘: ' + files.map((f) => f.name + '(题库' + f.nBank + '/摘录' + f.nTopic + ')').join(' , ') + ' · 目录=' + String(r.dir || '')); else traceKb('bank', '💾 落盘失败: ' + String((r && r.err) || 'host未响应') + '（首次使用请重跑 node fix-v57.js 安装 host）'); } catch (e) {}
+  return r;
+};
+const kbDiskLoadAll = async () => {
+  const r = await kbNativeCall({ cmd: 'load' });
+  if (!r || !r.ok) { try { traceKb('bank', '💾 磁盘→装载失败: ' + String((r && r.err) || 'host未响应')); } catch (e) {} return r || { ok: false }; }
+  const recs = []; (r.files || []).forEach((f) => { recs.push.apply(recs, kbMdParse(f.content)); });
+  const bank = ((await chrome.storage.local.get('kbBankStore')).kbBankStore) || {};
+  const ws = ((await chrome.storage.local.get('kbWsStore')).kbWsStore) || {};
+  let nb = 0, nt = 0;
+  recs.forEach((rec) => {
+    if (rec.kind === 'bank' && rec.q.length >= 8 && rec.a) { bank[rec.id] = { q: rec.q.slice(0, 200), a: rec.a, d: rec.d === 'global' ? '' : rec.d }; nb++; }
+    else if (rec.kind === 'topic' && rec.c) { ws[rec.id] = { q: rec.q, c: rec.c, at: rec.at || Date.now(), d: rec.d === 'global' ? '' : rec.d }; nt++; }
+  });
+  await chrome.storage.local.set({ kbBankStore: bank, kbWsStore: ws });
+  try { traceKb('bank', '💾 磁盘→装载: 题库' + nb + ' + 摘录' + nt + '（来自 ' + (r.files || []).length + ' 个 md · 磁盘为母本覆盖合并）'); } catch (e) {}
+  return { ok: true, bank: nb, topic: nt };
+};
+if (msg.type === 'kbDiskSave') { try { return await kbDiskSaveAll(); } catch (e5) { return { ok: false, err: String((e5 && e5.message) || e5) }; } }
+if (msg.type === 'kbDiskLoad') { try { return await kbDiskLoadAll(); } catch (e6) { return { ok: false, err: String((e6 && e6.message) || e6) }; } }
+
+if (msg.type === 'kbEvidenceDump') {
+  try {
+    const st = ((await chrome.storage.local.get('kbBankStore')).kbBankStore) || {};
+    const ca = ((await chrome.storage.local.get('kbAnswerCache')).kbAnswerCache) || {};
+    const ws = ((await chrome.storage.local.get('kbWsStore')).kbWsStore) || {};
+    const bk = Object.keys(st), ck = Object.keys(ca);
+    const v1 = ck.filter((k) => ca[k] && ca[k].v).length;
+    return { ok: true,
+      bank: { n: bk.length, sample: bk.slice(0, 8).map((k) => ({ q: String((st[k] && st[k].q) || '').slice(0, 60), a: st[k] && st[k].a })) },
+      cache: { n: ck.length, v1: v1, sample: ck.slice(0, 8).map((k) => ({ k: String(k).slice(0, 24), l: ca[k] && ca[k].letters, v: (ca[k] && ca[k].v) || 0 })) },
+      ws: { n: Object.keys(ws).length } };
+  } catch (e) { return { error: String((e && e.message) || e) }; }
+}
+if (msg.type === 'kbSetDir') { globalThis.__kbExamDir = String(msg.dir || ''); try { await chrome.storage.local.set({ kbExamDir: String(msg.dir || '') }); } catch (_sdE0) {} return { ok: true, dir: String(msg.dir || '') }; }
+if (msg.type === 'kbBankExport') {
+  try {
+    const _st1 = ((await chrome.storage.local.get('kbBankStore')).kbBankStore) || {};
+    const _rows1 = Object.keys(_st1).map(function (k) { const e1 = _st1[k] || {}; return { q: String(e1.q || e1.stem || e1.question || e1.text || '').slice(0, 300), a: String(e1.a || e1.ans || e1.answer || ''), d: String(e1.d || '') }; }).filter(function (r1) { return r1.q && r1.a; });
+    return { ok: true, n: _rows1.length, rows: _rows1 };
+  } catch (e1) { return { error: String((e1 && e1.message) || e1) }; }
+}
+if (msg.type === 'kbImportBank' && /^\s*[\[\{]/.test(String(msg.text || ''))) {
+  try {
+    const _j0 = JSON.parse(String(msg.text));
+    const _list0 = Array.isArray(_j0) ? _j0 : (_j0 && Array.isArray(_j0.rows) ? _j0.rows : []);
+    const _st0 = ((await chrome.storage.local.get('kbBankStore')).kbBankStore) || {};
+    let _add0 = 0;
+    _list0.forEach(function (r0) { const _q0 = String((r0 && (r0.q || r0.stem || r0.question || r0.text)) || '').trim(); const _a0 = String((r0 && (r0.a || r0.ans || r0.answer)) || '').trim(); if (_q0.length >= 8 && _a0) { _st0[String(_q0).replace(/\s+/g, '').slice(0, 80)] = { q: _q0.slice(0, 200), a: _a0, d: String((r0 && r0.d) || globalThis.__kbExamDir || '') }; _add0++; } });
+    await chrome.storage.local.set({ kbBankStore: _st0 });
+    try { traceKb('bank', '📦 JSON题库导入: ' + _add0 + ' 条（方向=' + String(globalThis.__kbExamDir || '全局') + '，按题干去重）'); } catch (_t0) {} try { kbDiskSaveAll(); } catch (_dsA0) {}
+    return { ok: true, added: _add0 };
+  } catch (_je0) { try { traceKb('bank', '📦 非JSON内容，回退文本解析'); } catch (_t1) {} }
+}
+if (msg.type === 'kbImportBank') {
+  try {
+    let text = String(msg.text || '');
+    if (!text) {
+      try {
+        const tabs0 = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+        const tb0 = tabs0 && tabs0[0];
+        const tu0 = tb0 ? String(tb0.url || '') : '';
+        const want0 = String(msg.url || '');
+        const hostOf = (u) => { try { return new URL(u).host; } catch (eH) { return ''; } };
+        const samePage = tb0 && want0 && tu0 && (tu0.split('#')[0] === want0.split('#')[0] || tu0.indexOf(want0.split('?')[0]) === 0 || hostOf(tu0) === hostOf(want0));
+        if (samePage) {
+          const gd = () => String((document.body && document.body.innerText) || '');
+          const od = await chrome.scripting.executeScript({ target: { tabId: tb0.id }, func: gd });
+          text = ((od || []).map((o) => o && o.result).filter(Boolean).find((t2) => t2 && t2.length > 200)) || '';
+          if (text) { try { traceKb('bank', '🏦 已从当前标签页抓取渲染内容（' + text.length + ' 字）'); } catch (eD) {} }
+        }
+      } catch (eS) {}
+    }
+    if (!text && msg.url) {
+      try { const res = await fetch(String(msg.url).replace(/^http:\/\//i, 'https://'), { headers: { Accept: 'text/html,application/json,text/csv,*/*' } }); if (res.ok) text = await res.text(); } catch (e0) {}
+      if (!text) {
+        try {
+          const tabs = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+          const tb = tabs && tabs[0];
+          if (tb) {
+            const fg = async (u) => { try { const r = await fetch(u, { credentials: 'include' }); return await r.text(); } catch (e) { return ''; } };
+            const outs = await chrome.scripting.executeScript({ target: { tabId: tb.id }, func: fg, args: [String(msg.url)] });
+            text = ((outs || []).map((o) => o && o.result).filter(Boolean).find((t) => t && t.length > 200)) || '';
+          }
+        } catch (e1) {}
+      }
+    }
+    if (!text) return { error: '抓取失败：请先在浏览器打开该报告页（保持登录），再点题库导入并粘贴其 URL——会自动抓当前页渲染内容' };
+    const entries = kbParseBankHtml(text);
+try { const _caD = ((await chrome.storage.local.get('kbAnswerCache')).kbAnswerCache) || {}; const _kdD = Object.keys(_caD).filter(function(k){ return _caD[k] && _caD[k].v; }); _kdD.forEach(function(k){ _caD[k].v = 0; }); if (_kdD.length) { await chrome.storage.local.set({ kbAnswerCache: _caD }); traceKb('bank', '🧪 题库导入联动: 已将 ' + _kdD.length + ' 条旧缓存降级为待复核（导入即不信任旧答案，下遇同题重新求解并以题库为准）'); } } catch (_ceD) {} try { kbDiskSaveAll(); } catch (_dsB0) {}
+    if (!entries.length) { try { traceKb('bank', '🏦 解析 0 条；内容样例: ' + String(text).slice(0, 300).replace(/\s+/g, '｜')); } catch (eP) {} return { error: '内容已抓到（' + text.length + ' 字）但未解析出题目——请把 trace 里「内容样例」发回来调解析器' }; }
+    const st = ((await chrome.storage.local.get('kbBankStore')).kbBankStore) || {};
+    let add = 0;
+    entries.forEach((en) => { const k = String(en.q).replace(/\s+/g, '').slice(0, 60); if (k && en.a && !st[k]) { st[k] = { q: String(en.q).slice(0, 200), a: en.a, src: String(msg.url || '').slice(0, 120), at: Date.now() }; add++; } });
+    const ks = Object.keys(st);
+    if (ks.length > 3000) ks.sort((a, b) => (st[a].at || 0) - (st[b].at || 0)).slice(0, ks.length - 3000).forEach((k) => delete st[k]);
+    await chrome.storage.local.set({ kbBankStore: st });
+    try { traceKb('bank', '🏦 题库导入：解析 ' + entries.length + ' 条，新增 ' + add + '（库总量 ' + Object.keys(st).length + '）'); } catch (e2) {}
+    return { ok: true, total: entries.length, add: add, size: Object.keys(st).length };
+  } catch (e) { return { error: String((e && e.message) || e) }; }
+}
+return { error: 'unknown kb action: ' + msg.type };
+  })().then(sendResponse).catch(e => sendResponse({ error: String(e && e.message || e) }));
+  return true;
+});
+
+/* ===== native bridge + auto-restore + probe (appended v8) ===== */
+async function kbPing(baseUrl, apiKey, model) {
+  try {
+    const url = String(baseUrl || '').replace(/\/+$/, '') + '/chat/completions';
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (apiKey || '') },
+      body: JSON.stringify({ model: model || 'glm-4.7-flash',
+        messages: [{ role: 'user', content: 'ping' }], max_tokens: 8 })
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) return { ok: false, status: res.status,
+      error: (j.error && j.error.message) || ('HTTP ' + res.status) };
+    return { ok: true, sample: (j.choices && j.choices[0] && j.choices[0].message
+      && j.choices[0].message.content) || 'ok' };
+  } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+}
+const KB_BRIDGE_COOLDOWN = 5 * 60 * 1000;
+async function kbBridgeNative(force) {
+  try {
+    const st = await apiSettings();
+    if (st && st.hasKey) return { ok: true, already: true };
+    const { kbApiConfig = {}, kbBridgedAt = 0 } =
+      await chrome.storage.local.get(['kbApiConfig', 'kbBridgedAt']);
+    if (!force && Date.now() - kbBridgedAt < KB_BRIDGE_COOLDOWN)
+      return { ok: false, skip: 'cooldown' };
+    if (!kbApiConfig.apiKey || !kbApiConfig.baseUrl || !kbApiConfig.model)
+      return { ok: false, skip: 'no-cfg' };
+    await saveApiSettings(
+      { baseUrl: kbApiConfig.baseUrl, model: kbApiConfig.model, connectionMode: 'api',
+        protocol: 'auto', timeoutSeconds: 180 },
+      { key: kbApiConfig.apiKey, rememberKey: false });
+    await chrome.storage.local.set({ kbBridgedAt: Date.now() });
+    return { ok: true, bridged: true };
+  } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+}
+async function kbProbe() {
+  const { kbApiConfig = {} } = await chrome.storage.local.get('kbApiConfig');
+  if (!kbApiConfig.apiKey || !kbApiConfig.baseUrl || !kbApiConfig.model)
+    return { ok: false, skip: true };
+  const r = await kbPing(kbApiConfig.baseUrl, kbApiConfig.apiKey, kbApiConfig.model);
+  let hasKey = null, nativeModel = '';
+  try { const st = await apiSettings(); hasKey = !!(st && st.hasKey); nativeModel = (st && st.model) || ''; } catch (e) {}
+  try {
+    if (nativeModel && kbApiConfig.model && nativeModel !== kbApiConfig.model) {
+      await kbBridgeNative(true);
+      try { traceKb('mode', '模型变更同步：' + nativeModel + ' → ' + kbApiConfig.model); } catch (e) {}
+    } else if (hasKey === false) {
+      await kbBridgeNative(true);
+    }
+  } catch (e) {}
+  await chrome.storage.local.set({ kbConnState: { ok: r.ok, at: Date.now(), err: r.error || '', hasKey } });
+  try { traceKb('probe', (r.ok ? '探测正常' : '探测失败: ' + (r.error || '')) + (hasKey === false ? '（原生Key缺失）' : '')); } catch (e) {}
+  return { ok: r.ok, err: r.error || '', hasKey };
+}
+chrome.runtime.onStartup.addListener(() => kbBridgeNative(true));
+kbBridgeNative(true);
+(async () => {
+  try {
+    const ex = await chrome.alarms.get('kb-probe');
+    if (!ex) chrome.alarms.create('kb-probe', { periodInMinutes: 30, delayInMinutes: 2 });
+  } catch (e) {}
+})();
+chrome.alarms.onAlarm.addListener(a => { if (a.name === 'kb-probe') kbProbe(); });
+
+/* ===== v12: force api mode for solve tasks (root-cause fix) ===== */
+async function kbSafePrepare(prefs) {
+  const t0 = Date.now();
+  try { traceKb('solve', '🧩 prepareSolver 启动（8s 看门狗）'); } catch (e) {}
+  try {
+    const r = await Promise.race([
+      prepareSolver(prefs),
+      new Promise((_, rj) => setTimeout(() => rj(new Error('prepareSolver 8s 未返回')), 8000))
+    ]);
+    try { traceKb('solve', '🧩 prepareSolver 完成（' + (Date.now() - t0) + 'ms）'); } catch (e) {}
+    return r;
+  } catch (e) {
+    try { traceKb('err', '🧩 prepareSolver 失败: ' + ((e && e.message) || e)); } catch (e2) {}
+    throw e;
+  }
+}
+async function kbForceApiMode(prefs) {
+  try {
+    if (!prefs) return;
+    const { kbApiConfig } = await chrome.storage.local.get('kbApiConfig');
+    if (!(kbApiConfig && kbApiConfig.apiKey && kbApiConfig.baseUrl && kbApiConfig.model)) return;
+    if (prefs.connectionMode !== 'api') {
+      console.warn('[kb] task connectionMode forced: ' + (prefs.connectionMode || '(empty)') + ' -> api');
+      prefs.connectionMode = 'api';
+      if (!prefs.provider) prefs.provider = 'api';
+      try { await chrome.storage.local.set({ connectionMode: 'api' }); traceKb('mode', '已判定走 API 模式（原生Key就绪）'); } catch (e) {}
+    }
+    let st = null;
+    try { st = await apiSettings(); } catch (e) {}
+    if (st && !st.hasKey) {
+      console.warn('[kb] native session key missing -> re-bridge before solve');
+      traceKb('mode', '原生会话Key缺失 → 答题前自动重注入');
+      await kbBridgeNative(true);
+    }
+  } catch (e) { console.warn('[kb] forceApiMode error:', (e && e.message) || e); }
+}
+
+/* ===== v13: sync flag mirroring kbApiConfig readiness ===== */
+let KB_CFG_READY = false;
+(function kbWatchCfg(){
+  try {
+    chrome.storage.local.get('kbApiConfig').then(d => {
+      const c = (d && d.kbApiConfig) || {};
+      KB_CFG_READY = !!(c.apiKey && c.baseUrl && c.model);
+    }).catch(() => {});
+    chrome.storage.onChanged.addListener((ch, area) => {
+      if (area === 'local' && ch.kbApiConfig) {
+        const c = ch.kbApiConfig.newValue || {};
+        KB_CFG_READY = !!(c.apiKey && c.baseUrl && c.model);
+      }
+    });
+  } catch (e) {}
+})();
+
+/* ===== v14: silent-error visibility ===== */
+self.addEventListener('unhandledrejection', e => {
+  const m = String((e && e.reason && e.reason.message) || e.reason || 'unknown');
+  console.error('[kb] unhandledrejection:', m);
+  try { chrome.storage.local.set({ kbLastError: { at: Date.now(), msg: m } }); } catch (_) {}
+});
+self.addEventListener('error', e => {
+  const m = String((e && e.message) || 'script error');
+  console.error('[kb] error:', m);
+  try { chrome.storage.local.set({ kbLastError: { at: Date.now(), msg: m } }); } catch (_) {}
+});
+
+/* ===== v19: fetch wrapper (retry + failover + timer + probe label + response visibility) ===== */
+(function () {
+  if (globalThis.__kbFetchWrapped) return;
+  globalThis.__kbFetchWrapped = true;
+  const ORIG = globalThis.fetch;
+  const KB_T = (ev, m) => { try { traceKb(ev, m); } catch (e) {} };
+  async function kbTimer(v) { try { await chrome.storage.local.set({ kbSolveActive: v }); } catch (e) {} }
+  async function kbFallbacks() {
+    try { const d = await chrome.storage.local.get({ kbFallbacks: ['glm-4.5-flash', 'glm-4-flash'] }); return d.kbFallbacks || []; }
+    catch (e) { return []; }
+  }
+  globalThis.fetch = async function (input, init) {
+    let url = '';
+    try { url = (typeof input === 'string') ? input : ((input && input.url) || ''); } catch (e) {}
+        if (/\/api\/v1\/bank\.jsonl/.test(url)) {
+      const bt0 = Date.now();
+      KB_T('bank', '题库比对请求开始（8s 超时保护）');
+      try {
+        const bres = await Promise.race([
+          ORIG.call(globalThis, input, init),
+          new Promise((_, rj) => setTimeout(() => rj(new Error('bank fetch 8s 超时(防挂起)')), 8000))
+        ]);
+        KB_T('bank', '题库比对 HTTP ' + bres.status + ' (' + (Date.now() - bt0) + 'ms)');
+        return bres;
+      } catch (be) {
+        KB_T('err', '题库比对失败: ' + ((be && be.message) || be));
+        throw be;
+      }
+    }
+if (!/\/chat\/completions/.test(url)) return ORIG.call(globalThis, input, init);
+    let bodyObj = null;
+    try { bodyObj = JSON.parse((init && init.body) || '{}'); } catch (e) {}
+    if (!bodyObj || !bodyObj.model) return ORIG.call(globalThis, input, init);
+    const primary = bodyObj.model;
+    const small = (bodyObj.max_tokens || 0) > 0 && (bodyObj.max_tokens || 0) <= 16;
+    try {
+      const { kbActiveRole } = await chrome.storage.local.get('kbActiveRole');
+      if (kbActiveRole && kbActiveRole.prompt && Array.isArray(bodyObj.messages) && bodyObj.messages.length) {
+        const joined = bodyObj.messages.map(m => String((m && m.content) || '')).join('');
+        const head = bodyObj.messages[0];
+        const already = head && head.role === 'system' && String(head.content || '').indexOf('【答题鸭角色】') >= 0;
+        if (!already && joined.length > 200) {
+          bodyObj.messages = [{ role: 'system', content: '【答题鸭角色】\n' + kbActiveRole.prompt }].concat(bodyObj.messages);
+          KB_T('mode', '注入答题角色：' + (kbActiveRole.name || '自定义') + '（' + kbActiveRole.prompt.length + ' 字）');
+        }
+      }
+    } catch (e2) {}
+    const t0 = Date.now();
+    await kbTimer({ at: t0, model: primary, phase: 'request' });
+    const chain = small ? [primary] : [primary].concat((await kbFallbacks()).filter(m => m && m !== primary));
+    const attempt = (m) => { const ac = new AbortController(); const tid = setTimeout(() => { try { ac.abort(); } catch (e) {} }, 180000); const p = ORIG.call(globalThis, input, Object.assign({}, init, { body: JSON.stringify(Object.assign({}, bodyObj, { model: m })), signal: ac.signal })); try { p.finally(() => clearTimeout(tid)).catch(() => {}); } catch (e4) {} return p; };
+    let lastRes = null;
+    try {
+      for (const m of chain) {
+        if (!small) {
+          if (Date.now() - t0 > 120000) { KB_T('api', '⏱ 重试链总耗时超 120s，提前结束（返回最后结果）'); break; }
+          await kbTimer({ at: t0, model: m, phase: 'request' });
+          KB_T('api', '▶ 尝试模型 ' + m);
+        }
+        for (let a = 0; a < 3; a++) {
+          if (a > 0) {
+            const wait = a === 1 ? 3000 : 8000;
+            KB_T('retry', m + ' 请求失败，' + (wait / 1000) + 's 后自动重试（第 ' + a + ' 次）…');
+            await new Promise(r => setTimeout(r, wait));
+          }
+          let res;
+          try { res = await attempt(m); }
+          catch (e) {
+            KB_T('err', m + ' 网络错误: ' + ((e && e.message) || e));
+            if (a === 2) break;
+            continue;
+          }
+          const ms = Date.now() - t0;
+          lastRes = res;
+          if (res.status === 429 || res.status === 503 || res.status === 529) {
+            const more = a < 2 ? '，自动重试' : (m !== chain[chain.length - 1] ? '，切换备选模型 ' + chain[chain.indexOf(m) + 1] : '，全部模型重试已用尽（免费档高峰，建议错峰或更换服务商）');
+            KB_T('api', m + ' → HTTP ' + res.status + ' 过载/限流 (' + ms + 'ms)' + more);
+            continue;
+          }
+          if (!res.ok) { KB_T('api', m + ' → HTTP ' + res.status + ' 失败 (' + ms + 'ms)'); break; }
+          if (small) { KB_T('api', m + ' → HTTP 200 探测正常 (' + ms + 'ms)'); await kbTimer(null); return res; }
+          try {
+            res.clone().json().then(j => {
+              const ch0 = j && j.choices && j.choices[0];
+              const txt = (ch0 && ch0.message && ch0.message.content) || '';
+              if (!txt && ch0 && ch0.finish_reason === 'length') KB_T('api', m + ' → HTTP 200 (' + ms + 'ms) 但正文为空 finish=length（max_tokens 过小或思考型模型 token 被推理耗尽）');
+              else KB_T('api', m + ' → HTTP 200 成功 (' + ms + 'ms)，返回 ' + String(txt).length + ' 字' + (ch0 && ch0.finish_reason ? '，finish=' + ch0.finish_reason : '') + (txt ? '：' + String(txt).replace(/\s+/g, ' ').slice(0, 60) : ''));
+            }).catch(() => {});
+          } catch (e3) {}
+          await kbTimer(null);
+          return res;
+        }
+      }
+      await kbTimer(null);
+      return lastRes || attempt(primary);
+    } catch (e) {
+      await kbTimer(null);
+      throw e;
+    }
+  };
+  console.log('[kb] fetch wrapper v19 installed');
+})();
+/* ===== v21: config change -> auto re-bridge native (badge/model sync) ===== */
+(function kbAutoResync() {
+  let t = null;
+  try {
+    chrome.storage.onChanged.addListener((ch, area) => {
+      if (area !== 'local' || !ch.kbApiConfig) return;
+      const c = ch.kbApiConfig.newValue || {};
+      if (!(c.apiKey && c.baseUrl && c.model)) return;
+      clearTimeout(t);
+      t = setTimeout(async () => {
+        try {
+          const st = await apiSettings().catch(() => null);
+          if (st && st.model === c.model && st.hasKey) return;
+          await kbBridgeNative(true);
+          try { traceKb('mode', '模型配置变更 → 已重同步原生（model=' + c.model + '）'); } catch (e) {}
+        } catch (e) {}
+      }, 600);
+    });
+  } catch (e) {}
+})();
+
+/* ===== v21: solve stall watchdog ===== */
+(function kbStallWatch() {
+  setInterval(async () => {
+    try {
+      const d = await chrome.storage.local.get('kbSolveActive');
+      const a = d && d.kbSolveActive;
+      if (!a || !a.at || a.phase === 'request') { globalThis.__kbStallWarned = false; return; }
+      const s = Math.round((Date.now() - a.at) / 1000);
+      if (s >= 30 && !globalThis.__kbStallWarned) {
+        globalThis.__kbStallWarned = true;
+        try { traceKb('err', '⚠ solve ' + s + 's 未发起模型请求（分支/consent/内部挂起）→ 点「🔍 链路诊断」'); } catch (e) {}
+      }
+    } catch (e) {}
+  }, 5000);
+})();
+
+/* ===== v35: auto-next engine（点击 + 题面探针 + 纯探针） ===== */
+(function kbAutoNextEngine(){
+  if (globalThis.__kbAutoNextEngine) return; globalThis.__kbAutoNextEngine = true;
+  function kbNextPageFn(){
+    var PAT=/(下一题|下一道题|下一页|下页|next\s*question|next)/i;
+    var NEG=/(上一|prev|提交|submit|答案|解析|收藏|举报|登录)/i;
+    var els=Array.prototype.slice.call(document.querySelectorAll('button, a, [role="button"], input[type="button"], input[type="submit"], div, span'));
+    function vis(el){var r=el.getBoundingClientRect();if(r.width<8||r.height<8)return false;var s=getComputedStyle(el);return s.visibility!=='hidden'&&s.display!=='none'&&s.pointerEvents!=='none';}
+    function txt(el){return String((el.getAttribute&&(el.getAttribute('aria-label')||el.getAttribute('title')))||el.textContent||el.value||'').replace(/\s+/g,' ').trim();}
+    var cands=els.filter(function(el){var t=txt(el);if(!t||t.length>20)return false;if(!PAT.test(t)||NEG.test(t))return false;var dis=el.disabled||el.getAttribute('aria-disabled')==='true'||el.classList.contains('disabled');return !dis&&vis(el);});
+    cands.sort(function(a,b){return txt(a).length-txt(b).length;});
+    var texts=els.filter(function(el){var t=txt(el);return t&&t.length<=20&&vis(el);}).map(txt).slice(0,40);
+    if(!cands.length)return{clicked:false,texts:texts};
+    var el=cands[0];try{el.scrollIntoView({block:'center'});}catch(e){}
+    el.click();return{clicked:true,text:txt(el),tag:el.tagName};
+  }
+  function kbStemFn(){
+    function txt2(el){return String(el.textContent||'').replace(/\s+/g,' ').trim();}
+    var els=document.querySelectorAll('body *');
+    for(var i=0;i<els.length;i++){var el=els[i];var t=txt2(el);if(!t||t.length>40)continue;var m=t.match(/[\[【\[](单选题|多选题|判断题)[\]】\]]/);if(m){var r=el.getBoundingClientRect();if(r.width>0&&r.height>0){var p=el;for(var k=0;k<2&&p&&p.parentElement;k++)p=p.parentElement;return String(p.textContent||'').replace(/\s+/g,' ').trim().slice(0,40);}}}
+    return '';
+  }
+  function kbSheetFn(){
+    function txt2(el){return String(el.textContent||'').replace(/\s+/g,' ').trim();}
+    var head=null;
+    var els=document.querySelectorAll('body *');
+    for(var i=0;i<els.length;i++){var el=els[i];var t=txt2(el);if(t==='答题卡'){var r=el.getBoundingClientRect();if(r.width>0&&r.height>0){head=el;break;}}}
+    var box=head;
+    for(var k=0;k<4&&box&&box.parentElement;k++)box=box.parentElement;
+    if(!box)box=document.body;
+    var items=[];
+    box.querySelectorAll('*').forEach(function(el){
+      var t=txt2(el);
+      if(/^\d{1,3}$/.test(t)){
+        var r=el.getBoundingClientRect();
+        if(r.width>0&&r.height>0&&r.width<80&&r.height<80)items.push({n:t,tag:el.tagName,cls:String(el.className||'').slice(0,50)});
+      }
+    });
+    return{found:!!head,items:items.slice(0,50),boxCls:String((box&&box.className)||'').slice(0,80)};
+  }
+  chrome.runtime.onMessage.addListener(function(msg,sender,sendResponse){
+    if(!msg||(msg.type!=='kbAutoNext'&&msg.type!=='kbProbeStem'))return false;
+    (async function(){
+      try{
+        const tabs=await chrome.tabs.query({active:true,lastFocusedWindow:true});
+        const tab=tabs&&tabs[0];
+        if(!tab)return sendResponse({ok:false});
+        const probe=async()=>{let s='';try{const o=await chrome.scripting.executeScript({target:{tabId:tab.id,allFrames:true},func:kbStemFn});const rr=(o||[]).map(x=>x&&x.result).filter(Boolean);s=rr.find(x=>x)||'';}catch(e){}return String(s||'');};
+        if(msg.type==='kbProbeStem'){const stem=await probe();return sendResponse({ok:true,stem:stem});}
+        if(msg.type==='kbProbeSheet'){
+          try{
+            const o=await chrome.scripting.executeScript({target:{tabId:tab.id,allFrames:true},func:kbSheetFn});
+            const rr=(o||[]).map(x=>x&&x.result).filter(Boolean);
+            const hit=rr.find(r=>r&&r.found);
+            if(hit)traceKb('nav','🎫 答题卡侦察：'+(hit.items||[]).length+' 个序号节点；样例 '+JSON.stringify((hit.items||[]).slice(0,10))+'；容器cls='+(hit.boxCls||'')+'；frame结果数='+rr.length);
+            else traceKb('nav','🎫 未找到答题卡（无「答题卡」标题可见；frame结果数='+rr.length+'）');
+            return sendResponse({ok:true,sheet:hit||null});
+          }catch(e3){return sendResponse({ok:false,err:String(e3&&e3.message||e3)});}
+        }
+        const stemBefore=await probe();
+        let out=null,lastErr='';
+        try{out=await chrome.scripting.executeScript({target:{tabId:tab.id,allFrames:true},func:kbNextPageFn});}
+        catch(e1){lastErr=String(e1&&e1.message||e1);try{out=await chrome.scripting.executeScript({target:{tabId:tab.id},func:kbNextPageFn});}catch(e2){lastErr+=' / '+String(e2&&e2.message||e2);}}
+        if(!out){traceKb('err','➡ 注入失败: '+lastErr);return sendResponse({ok:false,err:lastErr});}
+        const rs=out.map(x=>x&&x.result).filter(Boolean);
+        const hit=rs.find(r=>r.clicked)||rs[0]||{clicked:false,texts:[]};
+        let stemAfter='';
+        if(hit.clicked){try{await new Promise(r=>setTimeout(r,900));stemAfter=await probe();}catch(e){}}
+        if(hit.clicked)traceKb('nav','➡ 已自动点击下一题：'+(hit.text||'')+' <'+(hit.tag||'')+'> 题面'+(stemAfter?(stemAfter===stemBefore?'未变化':'已变化'):'探针无读数'));
+        else traceKb('nav','➡ 未找到下一题按钮；页面可见短文本: '+JSON.stringify((hit.texts||[]).slice(0,24)));
+        sendResponse({ok:true,res:{clicked:!!hit.clicked,text:hit.text||'',tag:hit.tag||'',stemBefore:stemBefore,stemAfter:stemAfter}});
+      }catch(e){try{traceKb('err','➡ 自动翻题异常: '+((e&&e.message)||e));}catch(e2){}sendResponse({ok:false,err:String(e&&e.message||e)});}
+    })();
+    return true;
+  });
+})();

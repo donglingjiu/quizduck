@@ -9,3 +9,12 @@ Thumbs.db
 secrets*
 credentials*
 *.pem
+
+*.bak*
+fix-*.js
+fix-sw-import.js
+codebase-dump/
+kb-host/
+AUDIT-REPORT.txt
+audit-*.js
+patch-all.js
