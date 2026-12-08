@@ -18,3 +18,4 @@ kb-host/
 AUDIT-REPORT.txt
 audit-*.js
 patch-all.js
+diag-config.js
