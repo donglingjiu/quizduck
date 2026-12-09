@@ -1952,7 +1952,7 @@ self.addEventListener('error', e => {
   const KB_T = (ev, m) => { try { traceKb(ev, m); } catch (e) {} };
   async function kbTimer(v) { try { await chrome.storage.local.set({ kbSolveActive: v }); } catch (e) {} }
   async function kbFallbacks() {
-    try { const d = await chrome.storage.local.get({ kbFallbacks: ['glm-4.5-flash', 'glm-4-flash'] }); return d.kbFallbacks || []; }
+    try { const d = await chrome.storage.local.get({ kbFallbacks: ['glm-4.5-flash'] }); return (d.kbFallbacks && d.kbFallbacks.length ? d.kbFallbacks : ['glm-4.5-flash']).filter(x => x !== 'glm-4-flash'); }
     catch (e) { return []; }
   }
   globalThis.fetch = async function (input, init) {
@@ -2018,7 +2018,8 @@ if (!/\/chat\/completions/.test(url)) return ORIG.call(globalThis, input, init);
           }
           const ms = Date.now() - t0;
           lastRes = res;
-          if (res.status === 429 || res.status === 503 || res.status === 529) {
+          if (res.status === 401 || res.status === 403) { KB_T('err', m + ' → HTTP ' + res.status + '（50ms级拒绝=Key无此模型权限）——跳过该模型全部重试，请到设置更换模型'); break; }
+    if (res.status === 429 || res.status === 503 || res.status === 529) {
             const more = a < 2 ? '，自动重试' : (m !== chain[chain.length - 1] ? '，切换备选模型 ' + chain[chain.indexOf(m) + 1] : '，全部模型重试已用尽（免费档高峰，建议错峰或更换服务商）');
             KB_T('api', m + ' → HTTP ' + res.status + ' 过载/限流 (' + ms + 'ms)' + more);
             continue;
