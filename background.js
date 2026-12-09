@@ -1602,7 +1602,9 @@ if (msg.type === 'kbWholePaperPrep') {
       }
       return { all: all, diag: diag };
     };
-    const oc = await chrome.scripting.executeScript({ target: { tabId: tb.id, allFrames: true }, func: collectAll });
+    const _busyM81 = ((globalThis.__kbSolveStart75 || 0) > (globalThis.__kbSolveEnd75 || 0)) || ((Date.now() - (globalThis.__kbSolveEnd75 || 0)) < 8000) || ((Date.now() - (globalThis.__kbFillStart73 || 0)) < 12000) || ((Date.now() - (globalThis.__kbLastFillDone72 || 0)) < 6000);
+if (_busyM81) { traceKb('bank', '🚧 采集互斥: 答题进行中（求解/填写活跃）→ 本次采集已拦截（先停止作答再采集，防翻页互踩）'); return { error: '答题进行中——请先停止作答再整卷采集（互斥保护）' }; }
+const oc = await chrome.scripting.executeScript({ target: { tabId: tb.id, allFrames: true }, func: collectAll });
     const _res0 = ((oc || []).map((o) => o && o.result).filter(Boolean).find((r) => r && r.all)) || null;
     const stems = _res0 ? _res0.all : [];
     if (_res0 && _res0.diag) traceKb('bank', '🎫 采集诊断: 实际翻页 ' + _res0.diag.pages + ' 次 · 每页题干数 [' + (_res0.diag.perPage || []).join(',') + '] · 停止原因=' + _res0.diag.stop);
