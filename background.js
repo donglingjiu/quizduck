@@ -723,7 +723,7 @@ else {
 }
       }
     } catch (_e5) {}
-  } catch (fe) { traceKb('err', '✍ 填写失败: ' + ((fe && fe.message) || fe)); throw fe; }; try { globalThis.__kbSolveEnd75 = Date.now(); } catch (_ffE82) {} try { globalThis.__kbLoopLog82 = (globalThis.__kbLoopLog82 || []); globalThis.__kbLoopLog82.push({ s: 'FILLFAIL', at: Date.now() }); } catch (_ffE82b) {}
+  } catch (fe) { traceKb('err', '✍ 填写失败: ' + ((fe && fe.message) || fe)); try { globalThis.__kbSolveEnd75 = Date.now(); } catch (_fE83) {} throw fe; }; try { globalThis.__kbSolveEnd75 = Date.now(); } catch (_ffE82) {} try { globalThis.__kbLoopLog82 = (globalThis.__kbLoopLog82 || []); globalThis.__kbLoopLog82.push({ s: 'FILLFAIL', at: Date.now() }); } catch (_ffE82b) {}
 })();
                 skipped = 0; fallback++;
                 visited.add(snapshot.question.questionId); completed++; batchCompleted++;
@@ -813,7 +813,7 @@ else {
 }
       }
     } catch (_e5) {}
-  } catch (fe) { traceKb('err', '✍ 填写失败: ' + ((fe && fe.message) || fe)); throw fe; }
+  } catch (fe) { traceKb('err', '✍ 填写失败: ' + ((fe && fe.message) || fe)); try { globalThis.__kbSolveEnd75 = Date.now(); } catch (_fE83) {} throw fe; }
 })();
             await publish({ completed: completed + 1 });
           }
@@ -862,7 +862,7 @@ else {
 }
       }
     } catch (_e5) {}
-  } catch (fe) { traceKb('err', '✍ 填写失败: ' + ((fe && fe.message) || fe)); throw fe; }
+  } catch (fe) { traceKb('err', '✍ 填写失败: ' + ((fe && fe.message) || fe)); try { globalThis.__kbSolveEnd75 = Date.now(); } catch (_fE83) {} throw fe; }
 })(); }
         catch (error) {
           // 页面拒绝写入时不空转：记录原因并跳到下一题继续本批，连续失败超过上限才停止，避免一路跳过整场考试。
@@ -1603,7 +1603,7 @@ if (msg.type === 'kbWholePaperPrep') {
       return { all: all, diag: diag };
     };
     const _busyM81 = ((globalThis.__kbSolveStart75 || 0) > (globalThis.__kbSolveEnd75 || 0)) || ((Date.now() - (globalThis.__kbSolveEnd75 || 0)) < 8000) || ((Date.now() - (globalThis.__kbFillStart73 || 0)) < 12000) || ((Date.now() - (globalThis.__kbLastFillDone72 || 0)) < 6000);
-if (_busyM81) { traceKb('bank', '🚧 采集互斥: 答题进行中（求解/填写活跃）→ 本次采集已拦截（先停止作答再采集，防翻页互踩）'); return { error: '答题进行中——请先停止作答再整卷采集（互斥保护）' }; }
+if (_busyM81) { traceKb('bank', '🚧 采集互斥: 答题进行中 → 采集已拦截（防互踩保护，非故障）——请先【停止作答】，停止后整卷预取立即可用'); return { error: '答题进行中——请先停止作答，停止后整卷预取立即可用（互斥保护）' }; }
 const oc = await chrome.scripting.executeScript({ target: { tabId: tb.id, allFrames: true }, func: collectAll });
     const _res0 = ((oc || []).map((o) => o && o.result).filter(Boolean).find((r) => r && r.all)) || null;
     const stems = _res0 ? _res0.all : [];
@@ -1811,7 +1811,7 @@ try { const _caD = ((await chrome.storage.local.get('kbAnswerCache')).kbAnswerCa
     if (!entries.length) { try { traceKb('bank', '🏦 解析 0 条；内容样例: ' + String(text).slice(0, 300).replace(/\s+/g, '｜')); } catch (eP) {} return { error: '内容已抓到（' + text.length + ' 字）但未解析出题目——请把 trace 里「内容样例」发回来调解析器' }; }
     const st = ((await chrome.storage.local.get('kbBankStore')).kbBankStore) || {};
     let add = 0;
-    entries.forEach((en) => { const k = String(en.q).replace(/\s+/g, '').slice(0, 60); if (k && en.a && !st[k]) { st[k] = { q: String(en.q).slice(0, 200), a: en.a, src: String(msg.url || '').slice(0, 120), at: Date.now() }; add++; } });
+    entries.forEach((en) => { const k = String(en.q).replace(/\s+/g, '').slice(0, 60); if (k && en.a && !st[k]) { st[k] = { q: String(en.q).slice(0, 200), a: en.a, src: String(msg.url || '').slice(0, 120), at: Date.now() }; add++; } });; try { let _vN83 = 0, _ovN83 = 0, _cfN83 = 0; (entries || []).forEach(function (en83) { const k83 = String(en83 && en83.q || '').replace(/\s+/g, '').slice(0, 60); if (!k83 || !st[k83] || !en83.a) return; if ((en83.pv || 0) < 1) return; if ((st[k83].v || 0) >= 1) return; const _oA83 = String(st[k83].a || ''); if (_oA83 && _oA83 !== String(en83.a)) { st[k83].a = en83.a; _ovN83++; try { traceKb('bank', '🏦 凭证覆盖: 「' + String(en83.q).slice(0, 24) + '…」旧答[' + _oA83 + ']→新答[' + en83.a + ']（正确答案标签）'); } catch (_t83) {} } else { _cfN83++; } st[k83].v = 1; st[k83].at = Date.now(); _vN83++; }); if (_vN83) { try { traceKb('bank', '🏦 导入凭证: 新标记v1 ' + _vN83 + ' 条（覆盖旧错答 ' + _ovN83 + ' · 确认/新证 ' + _cfN83 + '）→ 直答对这批条目激活'); } catch (_t83b) {} } } catch (_vE83) {}
 try { let _pvN75 = 0; entries.forEach((en75) => { const k75 = String(en75.q || '').replace(/\s+/g, '').slice(0, 60); if (k75 && en75.a && st[k75] && (st[k75].v || 0) < 1 && (en75.pv || 0) >= 1) { st[k75].a = en75.a; st[k75].v = 1; st[k75].at = Date.now(); _pvN75++; } }); if (_pvN75) try { traceKb('bank', '🏦 导入凭证: ' + _pvN75 + ' 条标记v1（来源=正确答案/标准答案字段 → 可直答）'); } catch (_t75) {} } catch (_uE75) {}
     const ks = Object.keys(st);
     if (ks.length > 3000) ks.sort((a, b) => (st[a].at || 0) - (st[b].at || 0)).slice(0, ks.length - 3000).forEach((k) => delete st[k]);
