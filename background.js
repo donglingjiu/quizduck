@@ -533,7 +533,7 @@ async function synchronizeQuestion(tabId) {
     const task = controller?.tabId === tabId ? controller : null;
     if (task && !task.navigating) {
       task.pendingSnapshot = snapshot;
-      if (task.request && !task.cancelWait) task.cancelWait = Promise.resolve(task.request.cancel()).catch(() => {});
+      if (task.request && !task.cancelWait) task.cancelWait = Promise.resolve((task.request && typeof task.request.cancel === 'function') ? task.request.cancel() : undefined).catch(() => {});
     }
     await publish({ ...snapshot, answer: null, typingProgress: null, elapsedSeconds: 0, phase: task?.paused ? 'paused' : 'read', error: '' }, '检测到题目变化，已同步新题并清除旧答案。');
     assertOperationEpoch(epoch);
@@ -622,7 +622,7 @@ async function waitForManualQuestion(task) {
  * 其他题型返回 null，调用方走原有跳过逻辑。
  * 保底答案须通过 validateAnswer 校验，confidence 设为 0.1 以区分正常答案。
  */
-function buildFallbackAnswer(question) {
+function buildFallbackAnswer(question) { return null; /* v79禁用: 随机/全选保底=错题制造机，求解失败宁可空着不答 */
   const choices = question.options;
   if (!Array.isArray(choices) || choices.length < 2) return null;
   let pickIds;
@@ -919,7 +919,7 @@ else {
         if (!isChanged) throw error;
         if (task.manualBoundary) { batchCompleted = 0; visited.clear(); replacements = 0; task.manualBoundary = false; task.pageBatch = null; }
         else if (++replacements > 10) throw new Error('题目连续变化超过 10 次，已停止。请稳定页面后重新开始');
-        if (task.request && !task.cancelWait) task.cancelWait = Promise.resolve(task.request.cancel()).catch(() => {});
+        if (task.request && !task.cancelWait) task.cancelWait = Promise.resolve((task.request && typeof task.request.cancel === 'function') ? task.request.cancel() : undefined).catch(() => {});
         if (task.cancelWait) await task.cancelWait;
         if (controller !== task || task.stopped) throw new Error('任务已停止');
         task.pendingSnapshot = null; task.cancelWait = null; task.currentQuestionId = null; task.target = replacement.target;
@@ -1021,7 +1021,7 @@ async function handle(message, pageTarget = null, courseTabId = null) {
   if (message.action === 'stop') {
     operationEpoch++;
     const task = controller;
-    if (task) { task.stopped = true; controller = null; task.request?.cancel(); task.solver?.release(); }
+    if (task) { task.stopped = true; controller = null; try { if (task.request && typeof task.request.cancel === 'function') task.request.cancel(); } catch (_cE79) {}; task.solver?.release(); }
     await publish({ busy: false, operation: null, paused: false, pauseReason: null, phase: 'stopped' }, '任务已停止，保留已填写内容。'); return state;
   }
   if (courseTabId == null && courses.busy) throw new Error('网课正在播放或切换章节，请先在网课区暂停课程');
@@ -2078,24 +2078,6 @@ if (!/\/chat\/completions/.test(url)) return ORIG.call(globalThis, input, init);
   } catch (e) {}
 })();
 
-/* ===== v21: solve stall watchdog ===== */
-(function kbStallWatch() {
-  setInterval(async () => {
-    try {
-      const d = await chrome.storage.local.get('kbSolveActive');
-      const a = d && d.kbSolveActive;
-      if (!a || !a.at || a.phase === 'request') { globalThis.__kbStallWarned = false; return; }
-      const s = Math.round((Date.now() - a.at) / 1000);
-      if (s >= 30 && !globalThis.__kbStallWarned) {
-        globalThis.__kbStallWarned = true;
-        try { traceKb('err', '⚠ solve ' + s + 's 未发起模型请求（分支/consent/内部挂起）→ 点「🔍 链路诊断」'); } catch (e) {}
-      }
-    } catch (e) {}
-  }, 5000);
-})();
-
-/* ===== v35: auto-next engine（点击 + 题面探针 + 纯探针） ===== */
-globalThis.__kbTurn70 = async function (tabId) { try { const cap = async () => { try { const arr = await chrome.scripting.executeScript({ target: { tabId: tabId, allFrames: true }, world: 'MAIN', func: () => String((document.body && document.body.innerText) || '').replace(/\s+/g, '').slice(0, 300) }); return (arr && arr[0] && arr[0].result) || ''; } catch (e0) { return 'ERR'; } }; const fp1 = await cap(); await new Promise(function (r2) { setTimeout(r2, 2000); }); const fp2 = await cap(); if (fp1 && fp2 && fp1 !== fp2) { traceKb('nav', '🧭 自动翻题: 题面已变化（疑似你已手动翻题）→ 取消本次翻页，不跳题'); return; } traceKb('nav', '🧭 自动翻题: 指纹一致 → 全文档深查询(含ShadowDOM)…'); const out = await chrome.scripting.executeScript({ target: { tabId: tabId, allFrames: true }, world: 'MAIN', func: () => { const _neg70 = /提交|交卷|退出|收藏|标记|举报|上一题|登录|注册/; const _dq = (sel) => { const _o9 = []; const _wk = (rt) => { try { rt.querySelectorAll(sel).forEach(function (e9) { _o9.push(e9); }); } catch (_wE9) {} try { rt.querySelectorAll('*').forEach(function (e9) { if (e9.shadowRoot) _wk(e9.shadowRoot); }); } catch (_wE8) {} }; _wk(document); return _o9; }; const _vis = (el) => { try { const r = el.getBoundingClientRect(); if (r.width <= 0 || r.height <= 0) return false; const s = getComputedStyle(el); return s.visibility !== 'hidden' && s.display !== 'none'; } catch (_vE) { return false; } }; const _c9 = _dq('button,a,[role=button]').filter(function (el) { const t = (el.textContent || '').replace(/\s+/g, ''); return t && t.length <= 12 && !_neg70.test(t) && /下一题|下一道|随机一题|换一题|next/i.test(t) && _vis(el); }); if (!_c9.length) return { ok: false, n: 0, tags: _dq('button,a,[role=button]').length }; for (const el of _c9) { try { const r2 = el.getBoundingClientRect(); el.click(); return { ok: true, n: _c9.length, text: (el.textContent || '').trim().slice(0, 16), pos: Math.round(r2.x) + ',' + Math.round(r2.y) }; } catch (_e9) {} } return { ok: false, n: _c9.length, tags: 0 }; } }); const r9 = out && out[0] && out[0].result; if (r9 && r9.ok) { traceKb('nav', '✅ 自动翻题: 已点击[' + (r9.text || '') + ']@(' + (r9.pos || '') + ') 候选' + r9.n + '个'); globalThis.__kbTurn70._retried = false; } else { traceKb('nav', '⚠ 自动翻题: 入口未命中（文案候选' + ((r9 && r9.n) || 0) + '/标签总数' + ((r9 && r9.tags) || 0) + '）——3s后重试一次'); if (!globalThis.__kbTurn70._retried) { globalThis.__kbTurn70._retried = true; setTimeout(function () { try { globalThis.__kbTurn70(tabId); } catch (_rE) {} }, 3000); } } } catch (e9) { traceKb('nav', '⚠ 自动翻题异常: ' + String(e9 && e9.message || e9).slice(0, 90)); } };
 (function kbAutoNextEngine(){
   if (globalThis.__kbAutoNextEngine) return; globalThis.__kbAutoNextEngine = true;
   function kbNextPageFn(){
