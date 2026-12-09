@@ -689,6 +689,7 @@ async function solveSequence(task, options) {
   try {
     await fillWithDelay(task);
     traceKb('fill', '✍ 填写完成（' + (Date.now() - _ft) + 'ms）');
+try { globalThis.__kbLastFillDone72 = Date.now(); } catch (_fE72) {}
 try { if (globalThis.__kbTurn70 && globalThis.__kbTurn70.__v71off) { const _tt70 = (typeof task !== 'undefined' && task && task.tabId) || (typeof tabId !== 'undefined' && tabId) || (typeof tab !== 'undefined' && tab && tab.id) || null; if (!_tt70) { traceKb('nav', '🧭 自动翻题: 跳过（此填写路径无tab标识——v71按R4 dump精修）'); } else if (Date.now() - (globalThis.__kbTurn70._last || 0) > 4000) { globalThis.__kbTurn70._last = Date.now(); traceKb('nav', '🧭 自动翻题: 填写完成 → 2s后尝试（tab=' + _tt70 + '）'); setTimeout(function () { try { globalThis.__kbTurn70(_tt70); } catch (_sE70) {} }, 2000); } } } catch (_tG70) {}
     try {
       const _ts = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
@@ -777,6 +778,7 @@ else {
   try {
     await fillWithDelay(task);
     traceKb('fill', '✍ 填写完成（' + (Date.now() - _ft) + 'ms）');
+try { globalThis.__kbLastFillDone72 = Date.now(); } catch (_fE72) {}
 try { if (globalThis.__kbTurn70 && globalThis.__kbTurn70.__v71off) { const _tt70 = (typeof task !== 'undefined' && task && task.tabId) || (typeof tabId !== 'undefined' && tabId) || (typeof tab !== 'undefined' && tab && tab.id) || null; if (!_tt70) { traceKb('nav', '🧭 自动翻题: 跳过（此填写路径无tab标识——v71按R4 dump精修）'); } else if (Date.now() - (globalThis.__kbTurn70._last || 0) > 4000) { globalThis.__kbTurn70._last = Date.now(); traceKb('nav', '🧭 自动翻题: 填写完成 → 2s后尝试（tab=' + _tt70 + '）'); setTimeout(function () { try { globalThis.__kbTurn70(_tt70); } catch (_sE70) {} }, 2000); } } } catch (_tG70) {}
     try {
       const _ts = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
@@ -824,6 +826,7 @@ else {
   try {
     await fillWithDelay(task);
     traceKb('fill', '✍ 填写完成（' + (Date.now() - _ft) + 'ms）');
+try { globalThis.__kbLastFillDone72 = Date.now(); } catch (_fE72) {}
 try { if (globalThis.__kbTurn70 && globalThis.__kbTurn70.__v71off) { const _tt70 = (typeof task !== 'undefined' && task && task.tabId) || (typeof tabId !== 'undefined' && tabId) || (typeof tab !== 'undefined' && tab && tab.id) || null; if (!_tt70) { traceKb('nav', '🧭 自动翻题: 跳过（此填写路径无tab标识——v71按R4 dump精修）'); } else if (Date.now() - (globalThis.__kbTurn70._last || 0) > 4000) { globalThis.__kbTurn70._last = Date.now(); traceKb('nav', '🧭 自动翻题: 填写完成 → 2s后尝试（tab=' + _tt70 + '）'); setTimeout(function () { try { globalThis.__kbTurn70(_tt70); } catch (_sE70) {} }, 2000); } } } catch (_tG70) {}
     try {
       const _ts = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
@@ -2146,7 +2149,8 @@ globalThis.__kbTurn70 = async function (tabId) { try { const cap = async () => {
             return sendResponse({ok:true,sheet:hit||null});
           }catch(e3){return sendResponse({ok:false,err:String(e3&&e3.message||e3)});}
         }
-        const stemBefore=await probe();
+        try { for (let _w0 = 0; _w0 < 18; _w0++) { let _act72 = false; try { const _s1 = await chrome.storage.local.get('kbSolveActive'); _act72 = !!(_s1 && _s1.kbSolveActive); } catch (_sE0) {} const _lf72 = globalThis.__kbLastFillDone72 || 0; const _rf72 = _lf72 && (Date.now() - _lf72) < 4500; const _rn72 = globalThis.__kbNav72ok && (Date.now() - globalThis.__kbNav72ok) < 9000; if (!_act72 && !_rf72 && !_rn72) break; if (_w0 === 0) traceKb('nav', '➡ 错位守卫: 求解/填写/近期翻题未安静 — 等待窗口(≤15s)防答案落错题'); await new Promise(r => setTimeout(r, 850)); } } catch (_gE0) {}
+const stemBefore=await probe();
         let out=null,lastErr='';
         try{out=await chrome.scripting.executeScript({target:{tabId:tab.id,allFrames:true},func:kbNextPageFn});}
         catch(e1){lastErr=String(e1&&e1.message||e1);try{out=await chrome.scripting.executeScript({target:{tabId:tab.id},func:kbNextPageFn});}catch(e2){lastErr+=' / '+String(e2&&e2.message||e2);}}
@@ -2154,7 +2158,7 @@ globalThis.__kbTurn70 = async function (tabId) { try { const cap = async () => {
         const rs=out.map(x=>x&&x.result).filter(Boolean);
         const hit=rs.find(r=>r.clicked)||rs[0]||{clicked:false,texts:[]};
         let stemAfter='';
-        if(hit.clicked){try{await new Promise(r=>setTimeout(r,900));stemAfter=await probe();}catch(e){}}
+        if(hit.clicked){try{globalThis.__kbNav72ok=Date.now();}catch(_nE0){}try{await new Promise(r=>setTimeout(r,900));stemAfter=await probe();}catch(e){}}
         if(hit.clicked)traceKb('nav','➡ 已自动点击下一题：'+(hit.text||'')+' <'+(hit.tag||'')+'> 题面'+(stemAfter?(stemAfter===stemBefore?'未变化':'已变化'):'探针无读数'));
         else traceKb('nav','➡ 未找到下一题按钮；页面可见短文本: '+JSON.stringify((hit.texts||[]).slice(0,24)));
         sendResponse({ok:true,res:{clicked:!!hit.clicked,text:hit.text||'',tag:hit.tag||'',stemBefore:stemBefore,stemAfter:stemAfter}});
