@@ -2018,7 +2018,7 @@ if (!/\/chat\/completions/.test(url)) return ORIG.call(globalThis, input, init);
           }
           const ms = Date.now() - t0;
           lastRes = res;
-          if (res.status === 401 || res.status === 403) { KB_T('err', m + ' → HTTP ' + res.status + '（50ms级拒绝=Key无此模型权限）——跳过该模型全部重试，请到设置更换模型'); break; }
+          if (res.status === 401 || res.status === 403) { KB_T('err', m + ' → HTTP ' + res.status + '（网关快速拒绝：v66已查明多为URL双拼/路径问题，主链同Key同模型可通）——跳过该模型全部重试'); break; }
     if (res.status === 429 || res.status === 503 || res.status === 529) {
             const more = a < 2 ? '，自动重试' : (m !== chain[chain.length - 1] ? '，切换备选模型 ' + chain[chain.indexOf(m) + 1] : '，全部模型重试已用尽（免费档高峰，建议错峰或更换服务商）');
             KB_T('api', m + ' → HTTP ' + res.status + ' 过载/限流 (' + ms + 'ms)' + more);
