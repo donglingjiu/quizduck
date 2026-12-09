@@ -723,7 +723,7 @@ else {
 }
       }
     } catch (_e5) {}
-  } catch (fe) { traceKb('err', '✍ 填写失败: ' + ((fe && fe.message) || fe)); throw fe; }
+  } catch (fe) { traceKb('err', '✍ 填写失败: ' + ((fe && fe.message) || fe)); throw fe; }; try { globalThis.__kbSolveEnd75 = Date.now(); } catch (_ffE82) {} try { globalThis.__kbLoopLog82 = (globalThis.__kbLoopLog82 || []); globalThis.__kbLoopLog82.push({ s: 'FILLFAIL', at: Date.now() }); } catch (_ffE82b) {}
 })();
                 skipped = 0; fallback++;
                 visited.add(snapshot.question.questionId); completed++; batchCompleted++;
