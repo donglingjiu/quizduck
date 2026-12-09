@@ -2173,3 +2173,28 @@ try { if (globalThis.__kbSolveStem75 && stemBefore && String(stemBefore).indexOf
   });
 })();
 /* v88: 文件尾旧监听已移除（统一由顶部注册） */
+
+/* ===== v89: 题库去重（母本进店键规范化不一致导致同题多键 526→751；前缀30+选项签名分组，v1优先） ===== */
+try { (async function __kbDedupe89() {
+  try {
+    const _gD89 = await chrome.storage.local.get({ kbBankStore: null });
+    const _stD89 = _gD89 && _gD89.kbBankStore; if (!_stD89) return;
+    const _keysD89 = Object.keys(_stD89);
+    if (_keysD89.length < 50) return;
+    const _p30 = (q) => String(q || '').replace(/\s+/g, '').slice(0, 30);
+    const _optSig = (e) => { try { return JSON.stringify(e.opts || {}); } catch (eD89) { return ''; } };
+    const _grp = {};
+    _keysD89.forEach((kD89) => { const eD89 = _stD89[kD89]; if (!eD89 || !eD89.q) return; const sig89 = _p30(eD89.q) + '|' + _optSig(eD89); (_grp[sig89] = _grp[sig89] || []).push(kD89); });
+    let _merged89 = 0;
+    Object.keys(_grp).forEach(function (sig89) {
+      const arr89 = _grp[sig89]; if (arr89.length < 2) return;
+      arr89.sort(function (a89, b89) { return ((_stD89[b89].v || 0) - (_stD89[a89].v || 0)) || ((_stD89[b89].at || 0) - (_stD89[a89].at || 0)); });
+      const keep89 = arr89[0];
+      arr89.slice(1).forEach(function (kD89) {
+        if ((_stD89[keep89].v || 0) < 1 && (_stD89[kD89].v || 0) >= 1) { _stD89[keep89].a = _stD89[kD89].a; _stD89[keep89].v = _stD89[kD89].v; if (_stD89[kD89].pv != null) _stD89[keep89].pv = _stD89[kD89].pv; if (_stD89[kD89].src) _stD89[keep89].src = _stD89[kD89].src; }
+        delete _stD89[kD89]; _merged89++;
+      });
+    });
+    if (_merged89) { await chrome.storage.local.set({ kbBankStore: _stD89 }); try { traceKb('bank', '🧹 题库去重: ' + _keysD89.length + '→' + Object.keys(_stD89).length + '（合并 ' + _merged89 + ' 条同前缀+同选项重复；v1优先保留）'); } catch (eT89) {} }
+  } catch (_dE89) {}
+})(); } catch (_dE89b) {}
