@@ -19,3 +19,6 @@ AUDIT-REPORT.txt
 audit-*.js
 patch-all.js
 diag-config.js
+
+dump-*.js
+probe-*.js

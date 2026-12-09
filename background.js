@@ -1472,16 +1472,17 @@ const kbParseBankHtml = (html) => {
   }
   return out;
 };
-    if (msg.type === 'kbFetchPack') {
+    function decodeSmart(buf, ctype) { try { const head = new TextDecoder('utf-8', { fatal: false }).decode(buf.slice(0, 4096)); let cs = ''; const m1 = String(ctype || '').match(/charset=([\w-]+)/i); if (m1) cs = m1[1].toLowerCase(); if (!cs) { const m2 = head.match(/<meta[^>]+charset=["']?([\w-]+)/i); if (m2) cs = m2[1].toLowerCase(); } if (cs && !/^utf-?8$/.test(cs)) { try { return new TextDecoder(cs).decode(buf); } catch (e0) {} } return new TextDecoder('utf-8').decode(buf); } catch (e) { return new TextDecoder('utf-8').decode(buf); } }
+if (msg.type === 'kbFetchPack') {
   try {
     let text = '', err1 = '';
-    try { const res = await fetch(String(msg.url || '').replace(/^http:\/\//i, 'https://'), { headers: { Accept: 'text/html,application/json,text/csv,*/*' } }); if (res.ok) text = await res.text(); else err1 = 'HTTP ' + res.status; } catch (e0) { err1 = String((e0 && e0.message) || e0); }
+    try { const res = await fetch(String(msg.url || '').replace(/^http:\/\//i, 'https://'), { headers: { Accept: 'text/html,application/json,text/csv,*/*' } }); if (res.ok) text = decodeSmart(await res.arrayBuffer(), res.headers.get('content-type')); else err1 = 'HTTP ' + res.status; } catch (e0) { err1 = String((e0 && e0.message) || e0); }
     if (!text) {
       try {
         const tabs = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
         const tb = tabs && tabs[0];
         if (tb) {
-          const fg = async (u) => { try { const r = await fetch(u, { credentials: 'include' }); return await r.text(); } catch (e) { return ''; } };
+          const fg = async (u) => { try { const r = await fetch(u, { credentials: 'include' }); if (!r.ok) return ''; const _b = await r.arrayBuffer(); const _h = new TextDecoder('utf-8', { fatal: false }).decode(_b.slice(0, 4096)); const _m = (r.headers.get('content-type') || '').match(/charset=([\w-]+)/i) || _h.match(/<meta[^>]+charset=["']?([\w-]+)/i); if (_m && !/^utf-?8$/i.test(_m[1])) { try { return new TextDecoder(_m[1]).decode(_b); } catch (_e0) {} } return new TextDecoder('utf-8').decode(_b); } catch (e) { return ''; } };
           const outs = await chrome.scripting.executeScript({ target: { tabId: tb.id }, func: fg, args: [String(msg.url || '')] });
           text = ((outs || []).map((o) => o && o.result).filter(Boolean).find((t) => t && t.length > 200)) || '';
           if (text) err1 = '';
@@ -1780,13 +1781,13 @@ if (msg.type === 'kbImportBank') {
       } catch (eS) {}
     }
     if (!text && msg.url) {
-      try { const res = await fetch(String(msg.url).replace(/^http:\/\//i, 'https://'), { headers: { Accept: 'text/html,application/json,text/csv,*/*' } }); if (res.ok) text = await res.text(); } catch (e0) {}
+      try { const res = await fetch(String(msg.url).replace(/^http:\/\//i, 'https://'), { headers: { Accept: 'text/html,application/json,text/csv,*/*' } }); if (res.ok) text = decodeSmart(await res.arrayBuffer(), res.headers.get('content-type')); } catch (e0) {}
       if (!text) {
         try {
           const tabs = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
           const tb = tabs && tabs[0];
           if (tb) {
-            const fg = async (u) => { try { const r = await fetch(u, { credentials: 'include' }); return await r.text(); } catch (e) { return ''; } };
+            const fg = async (u) => { try { const r = await fetch(u, { credentials: 'include' }); if (!r.ok) return ''; const _b = await r.arrayBuffer(); const _h = new TextDecoder('utf-8', { fatal: false }).decode(_b.slice(0, 4096)); const _m = (r.headers.get('content-type') || '').match(/charset=([\w-]+)/i) || _h.match(/<meta[^>]+charset=["']?([\w-]+)/i); if (_m && !/^utf-?8$/i.test(_m[1])) { try { return new TextDecoder(_m[1]).decode(_b); } catch (_e0) {} } return new TextDecoder('utf-8').decode(_b); } catch (e) { return ''; } };
             const outs = await chrome.scripting.executeScript({ target: { tabId: tb.id }, func: fg, args: [String(msg.url)] });
             text = ((outs || []).map((o) => o && o.result).filter(Boolean).find((t) => t && t.length > 200)) || '';
           }
