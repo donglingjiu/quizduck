@@ -723,7 +723,7 @@ else {
 }
       }
     } catch (_e5) {}
-  } catch (fe) { traceKb('err', '✍ 填写失败: ' + ((fe && fe.message) || fe)); try { globalThis.__kbSolveEnd75 = Date.now(); } catch (_fE83) {} throw fe; }; try { globalThis.__kbSolveEnd75 = Date.now(); } catch (_ffE82) {} try { globalThis.__kbLoopLog82 = (globalThis.__kbLoopLog82 || []); globalThis.__kbLoopLog82.push({ s: 'FILLFAIL', at: Date.now() }); } catch (_ffE82b) {}
+  } catch (fe) { traceKb('err', '✍ 填写失败: ' + ((fe && fe.message) || fe)); try { globalThis.__kbSolveEnd75 = Date.now(); } catch (_fE83) {} try { globalThis.__kbLastFillDone72 = Date.now(); } catch (_fE92a) {} throw fe; }; try { globalThis.__kbSolveEnd75 = Date.now(); } catch (_ffE82) {} try { globalThis.__kbLoopLog82 = (globalThis.__kbLoopLog82 || []); globalThis.__kbLoopLog82.push({ s: 'FILLFAIL', at: Date.now() }); } catch (_ffE82b) {}
 })();
                 skipped = 0; fallback++;
                 visited.add(snapshot.question.questionId); completed++; batchCompleted++;
@@ -813,7 +813,7 @@ else {
 }
       }
     } catch (_e5) {}
-  } catch (fe) { traceKb('err', '✍ 填写失败: ' + ((fe && fe.message) || fe)); try { globalThis.__kbSolveEnd75 = Date.now(); } catch (_fE83) {} throw fe; }
+  } catch (fe) { traceKb('err', '✍ 填写失败: ' + ((fe && fe.message) || fe)); try { globalThis.__kbSolveEnd75 = Date.now(); } catch (_fE83) {} try { globalThis.__kbLastFillDone72 = Date.now(); } catch (_fE92a) {} throw fe; }
 })();
             await publish({ completed: completed + 1 });
           }
@@ -862,7 +862,7 @@ else {
 }
       }
     } catch (_e5) {}
-  } catch (fe) { traceKb('err', '✍ 填写失败: ' + ((fe && fe.message) || fe)); try { globalThis.__kbSolveEnd75 = Date.now(); } catch (_fE83) {} throw fe; }
+  } catch (fe) { traceKb('err', '✍ 填写失败: ' + ((fe && fe.message) || fe)); try { globalThis.__kbSolveEnd75 = Date.now(); } catch (_fE83) {} try { globalThis.__kbLastFillDone72 = Date.now(); } catch (_fE92a) {} throw fe; }
 })(); }
         catch (error) {
           // 页面拒绝写入时不空转：记录原因并跳到下一题继续本批，连续失败超过上限才停止，避免一路跳过整场考试。
