@@ -689,6 +689,7 @@ async function solveSequence(task, options) {
   try {
     await fillWithDelay(task);
     traceKb('fill', '✍ 填写完成（' + (Date.now() - _ft) + 'ms）');
+try { if (globalThis.__kbTurn70) { const _tt70 = (typeof task !== 'undefined' && task && task.tabId) || (typeof tabId !== 'undefined' && tabId) || (typeof tab !== 'undefined' && tab && tab.id) || null; if (!_tt70) { traceKb('nav', '🧭 自动翻题: 跳过（此填写路径无tab标识——v71按R4 dump精修）'); } else if (Date.now() - (globalThis.__kbTurn70._last || 0) > 4000) { globalThis.__kbTurn70._last = Date.now(); traceKb('nav', '🧭 自动翻题: 填写完成 → 2s后尝试（tab=' + _tt70 + '）'); setTimeout(function () { try { globalThis.__kbTurn70(_tt70); } catch (_sE70) {} }, 2000); } } } catch (_tG70) {}
     try {
       const _ts = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
       const _tb = _ts && _ts[0];
@@ -776,6 +777,7 @@ else {
   try {
     await fillWithDelay(task);
     traceKb('fill', '✍ 填写完成（' + (Date.now() - _ft) + 'ms）');
+try { if (globalThis.__kbTurn70) { const _tt70 = (typeof task !== 'undefined' && task && task.tabId) || (typeof tabId !== 'undefined' && tabId) || (typeof tab !== 'undefined' && tab && tab.id) || null; if (!_tt70) { traceKb('nav', '🧭 自动翻题: 跳过（此填写路径无tab标识——v71按R4 dump精修）'); } else if (Date.now() - (globalThis.__kbTurn70._last || 0) > 4000) { globalThis.__kbTurn70._last = Date.now(); traceKb('nav', '🧭 自动翻题: 填写完成 → 2s后尝试（tab=' + _tt70 + '）'); setTimeout(function () { try { globalThis.__kbTurn70(_tt70); } catch (_sE70) {} }, 2000); } } } catch (_tG70) {}
     try {
       const _ts = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
       const _tb = _ts && _ts[0];
@@ -822,6 +824,7 @@ else {
   try {
     await fillWithDelay(task);
     traceKb('fill', '✍ 填写完成（' + (Date.now() - _ft) + 'ms）');
+try { if (globalThis.__kbTurn70) { const _tt70 = (typeof task !== 'undefined' && task && task.tabId) || (typeof tabId !== 'undefined' && tabId) || (typeof tab !== 'undefined' && tab && tab.id) || null; if (!_tt70) { traceKb('nav', '🧭 自动翻题: 跳过（此填写路径无tab标识——v71按R4 dump精修）'); } else if (Date.now() - (globalThis.__kbTurn70._last || 0) > 4000) { globalThis.__kbTurn70._last = Date.now(); traceKb('nav', '🧭 自动翻题: 填写完成 → 2s后尝试（tab=' + _tt70 + '）'); setTimeout(function () { try { globalThis.__kbTurn70(_tt70); } catch (_sE70) {} }, 2000); } } } catch (_tG70) {}
     try {
       const _ts = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
       const _tb = _ts && _ts[0];
@@ -2017,7 +2020,7 @@ if (!/\/chat\/completions/.test(url)) return ORIG.call(globalThis, input, init);
           }
           const ms = Date.now() - t0;
           lastRes = res;
-          if (res.status === 401 || res.status === 403) { KB_T('err', m + ' → HTTP ' + res.status + '（网关快速拒绝：v66已查明多为URL双拼/路径问题，主链同Key同模型可通）——跳过该模型全部重试'); break; }
+          if (res.status === 401 || res.status === 403) { KB_T('err', m + ' → HTTP ' + res.status + '（401网关拒绝——校验通道已由v70停用；若主链出现请核对Key与模型名）——跳过该模型全部重试'); break; }
     if (res.status === 429 || res.status === 503 || res.status === 529) {
             const more = a < 2 ? '，自动重试' : (m !== chain[chain.length - 1] ? '，切换备选模型 ' + chain[chain.indexOf(m) + 1] : '，全部模型重试已用尽（免费档高峰，建议错峰或更换服务商）');
             KB_T('api', m + ' → HTTP ' + res.status + ' 过载/限流 (' + ms + 'ms)' + more);
@@ -2084,6 +2087,7 @@ if (!/\/chat\/completions/.test(url)) return ORIG.call(globalThis, input, init);
 })();
 
 /* ===== v35: auto-next engine（点击 + 题面探针 + 纯探针） ===== */
+globalThis.__kbTurn70 = async function (tabId) { try { const cap = async () => { try { const arr = await chrome.scripting.executeScript({ target: { tabId: tabId, allFrames: true }, world: 'MAIN', func: () => String((document.body && document.body.innerText) || '').replace(/\s+/g, '').slice(0, 300) }); return (arr && arr[0] && arr[0].result) || ''; } catch (e0) { return 'ERR'; } }; const fp1 = await cap(); await new Promise(function (r2) { setTimeout(r2, 2000); }); const fp2 = await cap(); if (fp1 && fp2 && fp1 !== fp2) { traceKb('nav', '🧭 自动翻题: 题面已变化（疑似你已手动翻题）→ 取消本次翻页，不跳题'); return; } traceKb('nav', '🧭 自动翻题: 指纹一致 → 全文档深查询(含ShadowDOM)…'); const out = await chrome.scripting.executeScript({ target: { tabId: tabId, allFrames: true }, world: 'MAIN', func: () => { const _neg70 = /提交|交卷|退出|收藏|标记|举报|上一题|登录|注册/; const _dq = (sel) => { const _o9 = []; const _wk = (rt) => { try { rt.querySelectorAll(sel).forEach(function (e9) { _o9.push(e9); }); } catch (_wE9) {} try { rt.querySelectorAll('*').forEach(function (e9) { if (e9.shadowRoot) _wk(e9.shadowRoot); }); } catch (_wE8) {} }; _wk(document); return _o9; }; const _vis = (el) => { try { const r = el.getBoundingClientRect(); if (r.width <= 0 || r.height <= 0) return false; const s = getComputedStyle(el); return s.visibility !== 'hidden' && s.display !== 'none'; } catch (_vE) { return false; } }; const _c9 = _dq('button,a,[role=button]').filter(function (el) { const t = (el.textContent || '').replace(/\s+/g, ''); return t && t.length <= 12 && !_neg70.test(t) && /下一题|下一道|随机一题|换一题|next/i.test(t) && _vis(el); }); if (!_c9.length) return { ok: false, n: 0, tags: _dq('button,a,[role=button]').length }; for (const el of _c9) { try { const r2 = el.getBoundingClientRect(); el.click(); return { ok: true, n: _c9.length, text: (el.textContent || '').trim().slice(0, 16), pos: Math.round(r2.x) + ',' + Math.round(r2.y) }; } catch (_e9) {} } return { ok: false, n: _c9.length, tags: 0 }; } }); const r9 = out && out[0] && out[0].result; if (r9 && r9.ok) { traceKb('nav', '✅ 自动翻题: 已点击[' + (r9.text || '') + ']@(' + (r9.pos || '') + ') 候选' + r9.n + '个'); globalThis.__kbTurn70._retried = false; } else { traceKb('nav', '⚠ 自动翻题: 入口未命中（文案候选' + ((r9 && r9.n) || 0) + '/标签总数' + ((r9 && r9.tags) || 0) + '）——3s后重试一次'); if (!globalThis.__kbTurn70._retried) { globalThis.__kbTurn70._retried = true; setTimeout(function () { try { globalThis.__kbTurn70(tabId); } catch (_rE) {} }, 3000); } } } catch (e9) { traceKb('nav', '⚠ 自动翻题异常: ' + String(e9 && e9.message || e9).slice(0, 90)); } };
 (function kbAutoNextEngine(){
   if (globalThis.__kbAutoNextEngine) return; globalThis.__kbAutoNextEngine = true;
   function kbNextPageFn(){
