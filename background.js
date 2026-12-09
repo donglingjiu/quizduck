@@ -583,8 +583,7 @@ async function nextQuestion(task, oldId, visited) {
           chosen = { ...best[0], frameId }; break;
         }
         if (!chosen) {
-          if (!blocked) throw navigationUnavailable('在题目和父级工具栏中都未找到明确的下一题、随机一题或换一题入口');
-          navigation = { waiting: true };
+          if (!blocked) { let _ffr = null; try { const [_o1] = await chrome.scripting.executeScript({ target: { tabId: task.tabId, allFrames: true }, world: 'MAIN', func: () => { const _vis = (el) => { const r = el.getBoundingClientRect(); if (r.width <= 0 || r.height <= 0) return false; const s = getComputedStyle(el); return s.visibility !== 'hidden' && s.display !== 'none'; }; const _c = [...document.querySelectorAll('button,a,[role=button]')].filter((el) => { const t = (el.textContent || '').replace(/\s+/g, ''); return t && t.length <= 12 && /下一题|下一道|随机一题|换一题|next/i.test(t) && _vis(el); }); for (const el of _c) { try { el.click(); return { ok: true, text: (el.textContent || '').trim().slice(0, 20) }; } catch (_e2) {} } return { ok: false, n: _c.length }; } }); _ffr = _o1 && _o1.result; } catch (_eF) {} if (_ffr && _ffr.ok) { navigation = { ok: true, fallback: true }; } else { throw navigationUnavailable('题目区/父级/全文档兜底均未找到翻题入口（兜底候选' + ((_ffr && _ffr.n) || 0) + '个）'); } } else { navigation = { waiting: true }; }
         } else {
           await ensureSame(target, currentId); assertCurrent(task);
           const [result] = await chrome.scripting.executeScript({ target: { tabId: task.tabId, frameIds: [chosen.frameId] }, world: 'MAIN', func: navigationAction, args: ['click', { key: chosen.key, label: chosen.label, allowBackground: task.runInBackground }] });
