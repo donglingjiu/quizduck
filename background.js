@@ -2146,8 +2146,8 @@ try { if (globalThis.__kbSolveStem75 && stemBefore && String(stemBefore).indexOf
         const rs=out.map(x=>x&&x.result).filter(Boolean);
         const hit=rs.find(r=>r.clicked)||rs[0]||{clicked:false,texts:[]};
         let stemAfter='';
-        if(hit.clicked){try{globalThis.__kbNav72ok=Date.now();}catch(_nE0){}try{await new Promise(r=>setTimeout(r,900));stemAfter=await probe();}catch(e){}}
-        if(hit.clicked)traceKb('nav','➡ 已自动点击下一题：'+(hit.text||'')+' <'+(hit.tag||'')+'> 题面'+(stemAfter?(stemAfter===stemBefore?'未变化':'已变化'):'探针无读数'));
+        if(hit.clicked){try{globalThis.__kbNav72ok=Date.now();}catch(_nE0){}(async()=>{try{await new Promise(r=>setTimeout(r,900));const _sa80=await probe();traceKb('nav','➡ 翻题复核: 题面'+(_sa80===stemBefore?'未变化（点击可能未生效——看门狗稍后重试，不再重启兜底）':'已变化（翻题成功）'));}catch(_nE80){}})();}
+        if(hit.clicked)traceKb('nav','➡ 已自动点击下一题：'+(hit.text||'')+' <'+(hit.tag||'')+'>（v80秒回——题面复核走异步trace）');
         else traceKb('nav','➡ 未找到下一题按钮；页面可见短文本: '+JSON.stringify((hit.texts||[]).slice(0,24)));
         sendResponse({ok:true,res:{clicked:!!hit.clicked,text:hit.text||'',tag:hit.tag||'',stemBefore:stemBefore,stemAfter:stemAfter}});
       }catch(e){try{traceKb('err','➡ 自动翻题异常: '+((e&&e.message)||e));}catch(e2){}sendResponse({ok:false,err:String(e&&e.message||e)});}
