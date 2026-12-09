@@ -686,6 +686,7 @@ async function solveSequence(task, options) {
   let _exp = '';
   try { const _d = await chrome.storage.local.get('kbLastAnswer'); const _a = _d && _d.kbLastAnswer; if (_a) { const _age = Math.round((_ft - _a.at) / 1000); _exp = '期望=[' + (_a.letters || '?') + ']（' + _age + 's前解析）'; if (_age > 60) traceKb('fill', '⚠ 解析已过 ' + _age + 's，填写目标可能已不是解析时的题目'); } } catch (_e0) {}
   traceKb('fill', '✍ 开始填写 ' + _exp);
+try { globalThis.__kbFillStart73 = Date.now(); } catch (_fS73) {}
   try {
     await fillWithDelay(task);
     traceKb('fill', '✍ 填写完成（' + (Date.now() - _ft) + 'ms）');
@@ -775,6 +776,7 @@ else {
   let _exp = '';
   try { const _d = await chrome.storage.local.get('kbLastAnswer'); const _a = _d && _d.kbLastAnswer; if (_a) { const _age = Math.round((_ft - _a.at) / 1000); _exp = '期望=[' + (_a.letters || '?') + ']（' + _age + 's前解析）'; if (_age > 60) traceKb('fill', '⚠ 解析已过 ' + _age + 's，填写目标可能已不是解析时的题目'); } } catch (_e0) {}
   traceKb('fill', '✍ 开始填写 ' + _exp);
+try { globalThis.__kbFillStart73 = Date.now(); } catch (_fS73) {}
   try {
     await fillWithDelay(task);
     traceKb('fill', '✍ 填写完成（' + (Date.now() - _ft) + 'ms）');
@@ -823,6 +825,7 @@ else {
   let _exp = '';
   try { const _d = await chrome.storage.local.get('kbLastAnswer'); const _a = _d && _d.kbLastAnswer; if (_a) { const _age = Math.round((_ft - _a.at) / 1000); _exp = '期望=[' + (_a.letters || '?') + ']（' + _age + 's前解析）'; if (_age > 60) traceKb('fill', '⚠ 解析已过 ' + _age + 's，填写目标可能已不是解析时的题目'); } } catch (_e0) {}
   traceKb('fill', '✍ 开始填写 ' + _exp);
+try { globalThis.__kbFillStart73 = Date.now(); } catch (_fS73) {}
   try {
     await fillWithDelay(task);
     traceKb('fill', '✍ 填写完成（' + (Date.now() - _ft) + 'ms）');
@@ -2149,7 +2152,7 @@ globalThis.__kbTurn70 = async function (tabId) { try { const cap = async () => {
             return sendResponse({ok:true,sheet:hit||null});
           }catch(e3){return sendResponse({ok:false,err:String(e3&&e3.message||e3)});}
         }
-        try { for (let _w0 = 0; _w0 < 18; _w0++) { let _act72 = false; try { const _s1 = await chrome.storage.local.get('kbSolveActive'); _act72 = !!(_s1 && _s1.kbSolveActive); } catch (_sE0) {} const _lf72 = globalThis.__kbLastFillDone72 || 0; const _rf72 = _lf72 && (Date.now() - _lf72) < 4500; const _rn72 = globalThis.__kbNav72ok && (Date.now() - globalThis.__kbNav72ok) < 9000; if (!_act72 && !_rf72 && !_rn72) break; if (_w0 === 0) traceKb('nav', '➡ 错位守卫: 求解/填写/近期翻题未安静 — 等待窗口(≤15s)防答案落错题'); await new Promise(r => setTimeout(r, 850)); } } catch (_gE0) {}
+        try { for (let _w0 = 0; _w0 < 18; _w0++) { let _act72 = false; try { const _s1 = await chrome.storage.local.get('kbSolveActive'); _act72 = !!(_s1 && _s1.kbSolveActive); } catch (_sE0) {} const _lf72 = globalThis.__kbLastFillDone72 || 0; const _rf72 = _lf72 && (Date.now() - _lf72) < 4500; const _rn72 = globalThis.__kbNav72ok && (Date.now() - globalThis.__kbNav72ok) < 9000; const _fs73 = globalThis.__kbFillStart73 && (Date.now() - globalThis.__kbFillStart73) < 9000; if (!_act72 && !_rf72 && !_rn72 && !_fs73) break; if (_w0 === 0) traceKb('nav', '➡ 错位守卫: 求解/填写/近期翻题未安静 — 等待窗口(≤15s)防答案落错题'); await new Promise(r => setTimeout(r, 850)); } } catch (_gE0) {}
 const stemBefore=await probe();
         let out=null,lastErr='';
         try{out=await chrome.scripting.executeScript({target:{tabId:tab.id,allFrames:true},func:kbNextPageFn});}
