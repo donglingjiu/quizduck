@@ -22,3 +22,6 @@ diag-config.js
 
 dump-*.js
 probe-*.js
+
+dump-*.js
+probe-*.js
