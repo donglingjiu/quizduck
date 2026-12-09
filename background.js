@@ -670,6 +670,7 @@ async function solveSequence(task, options) {
         await gate(task);
         await publish({ phase: 'solving', cliStage: '' }, (KB_CFG_READY || task.connectionMode === 'api') ? ((async () => { try { traceKb('solve', '🚀 任务进入求解阶段'); await chrome.storage.local.set({ kbSolveActive: { at: Date.now(), phase: 'solve' } }); } catch (e) {} })(), '通过 API 求解；仅向已配置的中转站发送本题。') : `通过本地 ${task.provider} CLI 求解，使用该 CLI 当前配置。`);
         let answer;
+try { globalThis.__kbSolveStart75 = Date.now(); globalThis.__kbSolveEnd75 = 0; } catch (_msA75) {}
         try { answer = await (async () => { const _t0 = Date.now(); try { traceKb('solve', '🎯 requestAnswer 开始'); const _r = await requestAnswer(task, snapshot.question, snapshot.target); traceKb('solve', '🎯 requestAnswer 完成（' + (Date.now() - _t0) + 'ms）'); return _r; } catch (_e) { traceKb('err', '🎯 requestAnswer 异常: ' + ((_e && _e.message) || _e)); try { chrome.storage.local.set({ kbSolveActive: null }); } catch (_e2) {} throw _e; } })(); }
         catch (solveError) {
           if (controller !== task || task.stopped || kbSafeIsFatal(solveError) || solveError.code === 'QUESTION_CHANGED' || solveError.code === 'API_CANCELLED') throw solveError;
@@ -1455,15 +1456,15 @@ const kbParseBankHtml = (html) => {
   const normA = (a) => { const s0 = String(a || '').trim(); if (/^(正确|对|√)/.test(s0) && s0.length <= 2) return '正确'; if (/^(错误|错|×)/.test(s0) && s0.length <= 2) return '错误'; return s0.replace(/[,，、\s]/g, '').slice(0, 6); };
   const numbered = lines.filter((l) => /^\d{1,3}\s*[\.、．]\s*\[?\s*(单选题|多选题|判断题)/.test(l)).length;
   if (numbered >= 2) {
-    let q = '', ans = '', started = false;
-    const flush = () => { q = q.replace(/\s+/g, ' ').trim(); if (q.length >= 8 && ans) out.push({ q: q.slice(0, 200), a: ans, d: String(globalThis.__kbExamDir || '') }); q = ''; ans = ''; };
+    let q = '', ans = '', ansPv = 0, started = false;
+    const flush = () => { q = q.replace(/\s+/g, ' ').trim(); if (q.length >= 8 && ans) out.push({ q: q.slice(0, 200), a: ans, pv: ansPv, d: String(globalThis.__kbExamDir || '') }); q = ''; ans = ''; ansPv = 0; };
     for (const ln of lines) {
       if (/^\d{1,3}\s*[\.、．]\s*\[?\s*(单选题|多选题|判断题)/.test(ln)) { if (started) flush(); started = true; continue; }
       if (!started) continue;
       if (/^(您的答案|我的答案|你的答案)\s*[:：]?/.test(ln)) continue;
       if (/^(答案解析|解析)\s*[:：]/.test(ln)) continue;
-      const m = ln.match(/^(正确答案|参考答案|答案)\s*[:：为]?\s*([A-F]{1,6}(?:\s*[,，、]\s*[A-F]{1,6})*|正确|错误|对|错|√|×)/);
-      if (m) { if (!ans) ans = normA(m[2]); flush(); continue; }
+      const m = ln.match(/^(正确答案|标准答案|参考答案|答案)\s*[:：为]?\s*([A-F]{1,6}(?:\s*[,，、]\s*[A-F]{1,6})*|正确|错误|对|错|√|×)/);
+      if (m) { if (!ans) { ans = normA(m[2]); ansPv = /^(正确答案|标准答案|参考答案)$/.test(m[1]) ? 1 : 0; } flush(); continue; }
       if (/^[A-F]\s*[\.、:：]/.test(ln)) { q += ' ' + ln; continue; }
       q += (q ? ' ' : '') + ln;
     }
@@ -1474,7 +1475,7 @@ const kbParseBankHtml = (html) => {
     let m2;
     while ((m2 = re.exec(joined))) {
       const q = m2[1].replace(/^\s*\d+\s*[\.、．]\s*/, '').trim();
-      if (q && q.length >= 8 && m2[2]) out.push({ q: q.slice(0, 200), a: normA(m2[2]), d: String(globalThis.__kbExamDir || '') });
+      if (q && q.length >= 8 && m2[2]) out.push({ q: q.slice(0, 200), a: normA(m2[2]), pv: 0, d: String(globalThis.__kbExamDir || '') });
       if (out.length >= 500) break;
     }
   }
@@ -1809,6 +1810,7 @@ try { const _caD = ((await chrome.storage.local.get('kbAnswerCache')).kbAnswerCa
     const st = ((await chrome.storage.local.get('kbBankStore')).kbBankStore) || {};
     let add = 0;
     entries.forEach((en) => { const k = String(en.q).replace(/\s+/g, '').slice(0, 60); if (k && en.a && !st[k]) { st[k] = { q: String(en.q).slice(0, 200), a: en.a, src: String(msg.url || '').slice(0, 120), at: Date.now() }; add++; } });
+try { let _pvN75 = 0; entries.forEach((en75) => { const k75 = String(en75.q || '').replace(/\s+/g, '').slice(0, 60); if (k75 && en75.a && st[k75] && (st[k75].v || 0) < 1 && (en75.pv || 0) >= 1) { st[k75].a = en75.a; st[k75].v = 1; st[k75].at = Date.now(); _pvN75++; } }); if (_pvN75) try { traceKb('bank', '🏦 导入凭证: ' + _pvN75 + ' 条标记v1（来源=正确答案/标准答案字段 → 可直答）'); } catch (_t75) {} } catch (_uE75) {}
     const ks = Object.keys(st);
     if (ks.length > 3000) ks.sort((a, b) => (st[a].at || 0) - (st[b].at || 0)).slice(0, ks.length - 3000).forEach((k) => delete st[k]);
     await chrome.storage.local.set({ kbBankStore: st });
@@ -2152,8 +2154,9 @@ globalThis.__kbTurn70 = async function (tabId) { try { const cap = async () => {
             return sendResponse({ok:true,sheet:hit||null});
           }catch(e3){return sendResponse({ok:false,err:String(e3&&e3.message||e3)});}
         }
-        try { for (let _w0 = 0; _w0 < 18; _w0++) { let _act72 = false; try { const _s1 = await chrome.storage.local.get('kbSolveActive'); _act72 = !!(_s1 && _s1.kbSolveActive); } catch (_sE0) {} const _lf72 = globalThis.__kbLastFillDone72 || 0; const _rf72 = _lf72 && (Date.now() - _lf72) < 4500; const _rn72 = globalThis.__kbNav72ok && (Date.now() - globalThis.__kbNav72ok) < 9000; const _fs73 = globalThis.__kbFillStart73 && (Date.now() - globalThis.__kbFillStart73) < 9000; if (!_act72 && !_rf72 && !_rn72 && !_fs73) break; if (_w0 === 0) traceKb('nav', '➡ 错位守卫: 求解/填写/近期翻题未安静 — 等待窗口(≤15s)防答案落错题'); await new Promise(r => setTimeout(r, 850)); } } catch (_gE0) {}
+        try { for (let _w0 = 0; _w0 < 18; _w0++) { let _act72 = false; try { const _s1 = await chrome.storage.local.get('kbSolveActive'); _act72 = !!(_s1 && _s1.kbSolveActive); } catch (_sE0) {} const _lf72 = globalThis.__kbLastFillDone72 || 0; const _rf72 = _lf72 && (Date.now() - _lf72) < 4500; const _rn72 = globalThis.__kbNav72ok && (Date.now() - globalThis.__kbNav72ok) < 9000; const _fs73 = globalThis.__kbFillStart73 && (Date.now() - globalThis.__kbFillStart73) < 9000; const _sv75 = ((globalThis.__kbSolveStart75 || 0) > (globalThis.__kbSolveEnd75 || 0)) || ((globalThis.__kbSolveEnd75 || 0) > 0 && (Date.now() - globalThis.__kbSolveEnd75) < 4000); if (!_act72 && !_rf72 && !_rn72 && !_fs73 && !_sv75) break; if (_w0 === 0) traceKb('nav', '➡ 错位守卫: 求解/填写/近期翻题未安静 — 等待窗口(≤15s)防答案落错题'); await new Promise(r => setTimeout(r, 850)); } } catch (_gE0) {}
 const stemBefore=await probe();
+try { if (globalThis.__kbSolveStem75 && stemBefore && String(stemBefore).indexOf(globalThis.__kbSolveStem75) < 0 && (Date.now() - (globalThis.__kbSolveEnd75 || 0)) < 8000) { traceKb('nav', '🛑 跨题守卫: 页面已不含刚求解题干 → 刚完成的填写可能错位（v75诊断——出现请贴回）'); } } catch (_dE75) {}
         let out=null,lastErr='';
         try{out=await chrome.scripting.executeScript({target:{tabId:tab.id,allFrames:true},func:kbNextPageFn});}
         catch(e1){lastErr=String(e1&&e1.message||e1);try{out=await chrome.scripting.executeScript({target:{tabId:tab.id},func:kbNextPageFn});}catch(e2){lastErr+=' / '+String(e2&&e2.message||e2);}}
