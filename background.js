@@ -1603,7 +1603,7 @@ if (msg.type === 'kbWholePaperPrep') {
       return { all: all, diag: diag };
     };
     const _busyM81 = ((globalThis.__kbSolveStart75 || 0) > (globalThis.__kbSolveEnd75 || 0)) || ((Date.now() - (globalThis.__kbSolveEnd75 || 0)) < 8000) || ((Date.now() - (globalThis.__kbFillStart73 || 0)) < 12000) || ((Date.now() - (globalThis.__kbLastFillDone72 || 0)) < 6000);
-if (_busyM81) { traceKb('bank', '🚧 采集互斥: 答题进行中 → 采集已拦截（防互踩保护，非故障）——请先【停止作答】，停止后整卷预取立即可用'); return { error: '答题进行中——请先停止作答，停止后整卷预取立即可用（互斥保护）' }; }
+if (_busyM81) { try { chrome.storage.local.set({ kbLoopPauseAt: Date.now() }); } catch (_mE86a) {} const _solvingNow86 = ((globalThis.__kbSolveStart75 || 0) > (globalThis.__kbSolveEnd75 || 0)); if (_solvingNow86) { traceKb('bank', '🚧 采集互斥: 求解进行中 → 已设暂停闩+拦截本次采集；待当前求解结束（约3-8秒）后【再次点击】整卷预取'); return { error: '已暂停自动答题（求解进行中）——请稍候3秒再次点击整卷预取' }; } traceKb('bank', '⏸️ 采集让行: 已设暂停闩（自动答题停止）→ 本次整卷预取继续；恢复答题请点【开始作答】'); }
 const oc = await chrome.scripting.executeScript({ target: { tabId: tb.id, allFrames: true }, func: collectAll });
     const _res0 = ((oc || []).map((o) => o && o.result).filter(Boolean).find((r) => r && r.all)) || null;
     const stems = _res0 ? _res0.all : [];
