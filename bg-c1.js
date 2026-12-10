@@ -1,6 +1,7 @@
 /* C1 bg v2 — port c1-v2: solve/fill/ping。页面写入全部走 pageAction(lib/page.js 五道护栏) */
 import { pageAction } from './lib/page.js';
 import * as bank from './lib/c1/bank.js';
+import { parseGradeText } from './lib/c1/grades.js';
 import * as solve from './lib/c1/solve.js';
 import { traceC1 } from './lib/c1/trace.js';
 
@@ -15,6 +16,7 @@ chrome.runtime.onConnect.addListener(function (port) {
         if (msg.action === 'ping') return reply(true, { pong: true, bank: await bank.size() });
         if (msg.action === 'solve') return reply(true, await solve.solveQuestion(msg.question, { direction: msg.direction }));
         if (msg.action === 'fill') return reply(true, await c1Fill(msg.question, msg.answer));
+        if (msg.action === 'grades') return reply(true, await c1Grades(msg.direction));
         reply(false, null, '未知动作: ' + msg.action);
       } catch (e) {
         const m = String((e && e.message) || e);
@@ -25,6 +27,20 @@ chrome.runtime.onConnect.addListener(function (port) {
   });
 });
 
+async function c1Grades(direction) {
+  const tabId = await activeTabId();
+  const results = await chrome.scripting.executeScript({
+    target: { tabId: tabId, allFrames: true }, world: 'MAIN',
+    func: function () { return document.body ? String(document.body.innerText || '') : ''; }
+  });
+  let text = '';
+  for (const r of results || []) { if (r && r.result) text += String(r.result) + '\n'; }
+  const entries = parseGradeText(text, direction || '');
+  if (!entries.length) throw new Error('未解析出「题干+答案」对——请确认当前标签页是成绩/答题回顾页且题目区已显示');
+  const g = await bank.applyGrades(entries);
+  traceC1('bg', '📊 成绩页读取: 解析 ' + entries.length + ' · 修复 ' + (g.fixed || 0) + ' · 升级v1 ' + g.up + ' · 新增 ' + g.add);
+  return { parsed: entries.length, entries: entries, fixed: g.fixed || 0, up: g.up, add: g.add, size: g.size };
+}
 async function activeTabId() {
   const tabs = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
   const tab = tabs && tabs[0];

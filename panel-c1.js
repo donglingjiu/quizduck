@@ -129,6 +129,20 @@ async function tryArchive(kind, entries) {
   } catch (e) { refs.archNote.textContent = '归档暂不可用: ' + String(e.message || e).slice(0, 60); }
 }
 
+async function onGradeRead() {
+  busy.solve = true; refs.sync();
+  refs.gradeOut.textContent = '读取成绩页中…（保持成绩页为前台标签页）';
+  try {
+    const r = await rpc('grades', { direction: await getDir() });
+    refs.gradeOut.textContent = '成绩页读取: 凭证修复 ' + (r.fixed || 0) + ' · 升级v1 ' + r.up + ' · 新增 ' + r.add + ' · 解析 ' + r.parsed + ' 题 · 库 ' + r.size;
+    traceC1('panel', '📊 成绩页DOM读取: 解析' + r.parsed + ' · 修复' + (r.fixed || 0) + ' · v1 ' + r.up + ' · 新增 ' + r.add);
+    refreshStats(); refreshTrace(); tryArchive('grades', r.entries || []);
+  } catch (e) {
+    refs.gradeOut.textContent = '✗ ' + String(e.message || e);
+    traceC1('panel', '✗ grades: ' + String(e.message || e).slice(0, 100));
+  }
+  busy.solve = false; refs.sync();
+}
 async function onGradeRun() {
   const text = refs.gradeText.value.trim();
   if (!text) { refs.gradeOut.textContent = '请粘贴成绩页文本（题干行 + 「正确答案：X」行，支持多题）'; return; }
@@ -137,7 +151,7 @@ async function onGradeRun() {
     const entries = parseGradeText(text, await getDir());
     if (!entries.length) { refs.gradeOut.textContent = '未解析出「题干+答案」对——请检查格式'; return; }
     const r = await bank.applyGrades(entries);
-    refs.gradeOut.textContent = '入库: 凭证升级v1 ' + r.up + ' · 新增 ' + r.add + ' · 库 ' + r.size;
+    refs.gradeOut.textContent = '入库: 凭证修复 ' + (r.fixed || 0) + ' · 升级v1 ' + r.up + ' · 新增 ' + r.add + ' · 库 ' + r.size;
     refs.gradeText.value = '';
     refreshStats(); tryArchive('grades', entries);
   } catch (e) { refs.gradeOut.textContent = '✗ ' + String(e.message || e); }
@@ -219,8 +233,9 @@ function buildPracticeCard() {
   refs.gradeText.rows = 5; refs.gradeText.style.width = '100%';
   gd.appendChild(refs.gradeText);
   const grow = el('div', 'button-row');
-  refs.gradeRun = el('button', 'primary', '解析并入库'); refs.gradeRun.type = 'button';
-  grow.appendChild(refs.gradeRun); gd.appendChild(grow);
+  refs.gradeRun = el('button', 'secondary', '粘贴文本入库'); refs.gradeRun.type = 'button';
+  refs.gradeRead = el('button', 'primary', '读取成绩页'); refs.gradeRead.type = 'button';
+  grow.appendChild(refs.gradeRead); grow.appendChild(refs.gradeRun); gd.appendChild(grow);
   refs.gradeOut = el('p', 'caption', ''); gd.appendChild(refs.gradeOut);
   refs.archNote = el('p', 'caption', ''); gd.appendChild(refs.archNote);
   const fsrow = el('div', 'button-row');
@@ -239,6 +254,7 @@ function buildPracticeCard() {
   refs.solveBtn.addEventListener('click', onSolve);
   refs.fillBtn.addEventListener('click', onFill);
   refs.gradeRun.addEventListener('click', onGradeRun);
+  refs.gradeRead.addEventListener('click', onGradeRead);
   refs.fsPick.addEventListener('click', onFsPick);
   tRef.addEventListener('click', refreshTrace);
   tClr.addEventListener('click', async function () { await clearC1Trace(); refreshTrace(); });
