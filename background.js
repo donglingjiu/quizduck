@@ -671,7 +671,7 @@ async function solveSequence(task, options) {
         await publish({ phase: 'solving', cliStage: '' }, (KB_CFG_READY || task.connectionMode === 'api') ? ((async () => { try { traceKb('solve', '🚀 任务进入求解阶段'); await chrome.storage.local.set({ kbSolveActive: { at: Date.now(), phase: 'solve' } }); } catch (e) {} })(), '通过 API 求解；仅向已配置的中转站发送本题。') : `通过本地 ${task.provider} CLI 求解，使用该 CLI 当前配置。`);
         let answer;
 try { globalThis.__kbSolveStart75 = Date.now(); globalThis.__kbSolveEnd75 = 0; } catch (_msA75) {}
-        try { answer = await (async () => { const _t0 = Date.now(); try { traceKb('solve', '🎯 requestAnswer 开始'); { const _gA87 = await chrome.storage.local.get({ kbLoopPauseAt: 0, kbRoleReloadAt: 0 }); const _fresh87 = !!(_gA87 && _gA87.kbLoopPauseAt && Date.now() - _gA87.kbLoopPauseAt < 7200000); const _manual87 = !!(_gA87 && _gA87.kbRoleReloadAt && Date.now() - _gA87.kbRoleReloadAt < 12000); if (_fresh87 && !_manual87) { const _lE87 = new Error('流程已暂停（闩）——点【开始作答】解除'); _lE87.code = 'LATCH'; throw _lE87; } } const _r = await requestAnswer(task, snapshot.question, snapshot.target); traceKb('solve', '🎯 requestAnswer 完成（' + (Date.now() - _t0) + 'ms）'); try { globalThis.__kbSolveEnd75 = Date.now(); } catch (_msB76) {} return _r; } catch (_e) { traceKb('err', '🎯 requestAnswer 异常: ' + ((_e && _e.message) || _e)); try { globalThis.__kbSolveEnd75 = Date.now(); } catch (_msC76) {} try { chrome.storage.local.set({ kbSolveActive: null }); } catch (_e2) {} throw _e; } })(); }
+        try { answer = await (async () => { const _t0 = Date.now(); try { traceKb('solve', '🎯 requestAnswer 开始'); try { const _gS93 = await chrome.storage.local.get({ kbRoleReloadAt: 0 }); if (_gS93 && _gS93.kbRoleReloadAt) { globalThis.__kbSessStart93 = _gS93.kbRoleReloadAt; } } catch (_sE93a) {} { const _gA87 = await chrome.storage.local.get({ kbLoopPauseAt: 0, kbRoleReloadAt: 0 }); const _fresh87 = !!(_gA87 && _gA87.kbLoopPauseAt && Date.now() - _gA87.kbLoopPauseAt < 7200000); const _manual87 = !!(_gA87 && _gA87.kbRoleReloadAt && Date.now() - _gA87.kbRoleReloadAt < 12000); if (_fresh87 && !_manual87) { const _lE87 = new Error('流程已暂停（闩）——点【开始作答】解除'); _lE87.code = 'LATCH'; throw _lE87; } } const _r = await requestAnswer(task, snapshot.question, snapshot.target); traceKb('solve', '🎯 requestAnswer 完成（' + (Date.now() - _t0) + 'ms）'); try { globalThis.__kbSolveEnd75 = Date.now(); } catch (_msB76) {} return _r; } catch (_e) { traceKb('err', '🎯 requestAnswer 异常: ' + ((_e && _e.message) || _e)); try { globalThis.__kbSolveEnd75 = Date.now(); } catch (_msC76) {} try { chrome.storage.local.set({ kbSolveActive: null }); } catch (_e2) {} throw _e; } })(); }
         catch (solveError) {
           if (controller !== task || task.stopped || kbSafeIsFatal(solveError) || solveError.code === 'LATCH' || solveError.code === 'QUESTION_CHANGED' || solveError.code === 'API_CANCELLED') throw solveError;
           // 选择题求解失败时尝试保底填写（single/judge 随机选一，multiple 全选），不空着；
@@ -723,7 +723,7 @@ else {
 }
       }
     } catch (_e5) {}
-  } catch (fe) { traceKb('err', '✍ 填写失败: ' + ((fe && fe.message) || fe)); try { globalThis.__kbSolveEnd75 = Date.now(); } catch (_fE83) {} try { globalThis.__kbLastFillDone72 = Date.now(); } catch (_fE92a) {} throw fe; }; try { globalThis.__kbSolveEnd75 = Date.now(); } catch (_ffE82) {} try { globalThis.__kbLoopLog82 = (globalThis.__kbLoopLog82 || []); globalThis.__kbLoopLog82.push({ s: 'FILLFAIL', at: Date.now() }); } catch (_ffE82b) {}
+  } catch (fe) { traceKb('err', '✍ 填写失败: ' + ((fe && fe.message) || fe)); try { globalThis.__kbSolveEnd75 = Date.now(); } catch (_fE83) {} try { globalThis.__kbLastFillDone72 = Date.now(); } catch (_fE92a) {} try { if (/没有接受选项变更|题目已变化/.test(String((fe && fe.message) || fe))) { (async () => { try { const _ck93 = globalThis.__kbLastCk93; if (_ck93) { const _c93 = ((await chrome.storage.local.get('kbAnswerCache')).kbAnswerCache) || {}; if (_c93[_ck93]) { delete _c93[_ck93]; await chrome.storage.local.set({ kbAnswerCache: _c93 }); try { traceKb('nav', '🗑️ 会话回放缓存失效（填写未落地，下轮重解）: ' + String(_ck93).slice(0, 18) + '…'); } catch (_t93a) {} } } } catch (_cE93) {} })(); } } catch (_lE93b) {} throw fe; }; try { globalThis.__kbSolveEnd75 = Date.now(); } catch (_ffE82) {} try { globalThis.__kbLoopLog82 = (globalThis.__kbLoopLog82 || []); globalThis.__kbLoopLog82.push({ s: 'FILLFAIL', at: Date.now() }); } catch (_ffE82b) {}
 })();
                 skipped = 0; fallback++;
                 visited.add(snapshot.question.questionId); completed++; batchCompleted++;
@@ -813,7 +813,7 @@ else {
 }
       }
     } catch (_e5) {}
-  } catch (fe) { traceKb('err', '✍ 填写失败: ' + ((fe && fe.message) || fe)); try { globalThis.__kbSolveEnd75 = Date.now(); } catch (_fE83) {} try { globalThis.__kbLastFillDone72 = Date.now(); } catch (_fE92a) {} throw fe; }
+  } catch (fe) { traceKb('err', '✍ 填写失败: ' + ((fe && fe.message) || fe)); try { globalThis.__kbSolveEnd75 = Date.now(); } catch (_fE83) {} try { globalThis.__kbLastFillDone72 = Date.now(); } catch (_fE92a) {} try { if (/没有接受选项变更|题目已变化/.test(String((fe && fe.message) || fe))) { (async () => { try { const _ck93 = globalThis.__kbLastCk93; if (_ck93) { const _c93 = ((await chrome.storage.local.get('kbAnswerCache')).kbAnswerCache) || {}; if (_c93[_ck93]) { delete _c93[_ck93]; await chrome.storage.local.set({ kbAnswerCache: _c93 }); try { traceKb('nav', '🗑️ 会话回放缓存失效（填写未落地，下轮重解）: ' + String(_ck93).slice(0, 18) + '…'); } catch (_t93a) {} } } } catch (_cE93) {} })(); } } catch (_lE93b) {} throw fe; }
 })();
             await publish({ completed: completed + 1 });
           }
@@ -862,7 +862,7 @@ else {
 }
       }
     } catch (_e5) {}
-  } catch (fe) { traceKb('err', '✍ 填写失败: ' + ((fe && fe.message) || fe)); try { globalThis.__kbSolveEnd75 = Date.now(); } catch (_fE83) {} try { globalThis.__kbLastFillDone72 = Date.now(); } catch (_fE92a) {} throw fe; }
+  } catch (fe) { traceKb('err', '✍ 填写失败: ' + ((fe && fe.message) || fe)); try { globalThis.__kbSolveEnd75 = Date.now(); } catch (_fE83) {} try { globalThis.__kbLastFillDone72 = Date.now(); } catch (_fE92a) {} try { if (/没有接受选项变更|题目已变化/.test(String((fe && fe.message) || fe))) { (async () => { try { const _ck93 = globalThis.__kbLastCk93; if (_ck93) { const _c93 = ((await chrome.storage.local.get('kbAnswerCache')).kbAnswerCache) || {}; if (_c93[_ck93]) { delete _c93[_ck93]; await chrome.storage.local.set({ kbAnswerCache: _c93 }); try { traceKb('nav', '🗑️ 会话回放缓存失效（填写未落地，下轮重解）: ' + String(_ck93).slice(0, 18) + '…'); } catch (_t93a) {} } } } catch (_cE93) {} })(); } } catch (_lE93b) {} throw fe; }
 })(); }
         catch (error) {
           // 页面拒绝写入时不空转：记录原因并跳到下一题继续本批，连续失败超过上限才停止，避免一路跳过整场考试。
