@@ -2215,3 +2215,6 @@ try { (async function __kbDedupe89() {
     if (_merged89) { await chrome.storage.local.set({ kbBankStore: _stD89 }); try { traceKb('bank', '🧹 题库去重: ' + _keysD89.length + '→' + Object.keys(_stD89).length + '（合并 ' + _merged89 + ' 条同前缀+同选项重复；v1优先保留）'); } catch (eT89) {} }
   } catch (_dE89) {}
 })(); } catch (_dE89b) {}
+
+/* ===== v100: SW启动版本指纹（顶层代码，SW每次唤醒必执行） ===== */
+try { import('./lib/kb/kb-trace.js').then(function (m100) { try { m100.traceKb('nav', '🚀 SW启动 build=v100 · ' + new Date().toISOString().slice(11, 19)); } catch (e100a) {} }).catch(function () {}); } catch (e100b) {}
