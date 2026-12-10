@@ -67,7 +67,7 @@ function renderResult(r) {
   refs.conf.textContent = (r.confidence || 0) + '%' + (r.source ? ' · ' + r.source : '');
   const lines = String(r.letters || '').split('').filter(Boolean).map(function (L) {
     const o = opts.find(function (x) { return x && x.label === L; });
-    return L + '. ' + (o ? String(o.text || '').replace(/^[A-Fa-f]\s*[:：.、)）]\s*/, '').replace(/\s*\n\s*/g, ' ').slice(0, 100) : '?');
+    return L + '. ' + (o ? String(o.text || '').replace(/^[A-Fa-f]\s*[:：.、)）]\s*/, '').replace(/\s*\n\s*/g, ' ').replace(/(?:上一题|下一题|答题卡|交卷)[\s\S]*$/, '').slice(0, 100) : '?');
   });
   refs.answer.textContent = lines.length ? lines.join('\n') : '（无字母答案）';
   refs.expl.textContent = r.explanation || '';
