@@ -72,7 +72,9 @@ function renderResult(r) {
   refs.answer.textContent = lines.length ? lines.join('\n') : '（无字母答案）';
   refs.expl.textContent = r.explanation || '';
   refs.evList.textContent = (r.evidence && r.evidence.length) ? r.evidence.join('\n') : '（无依据行）';
-  refs.fillStatus.textContent = '预览完成——核对后点「填入此答案」（页面写入带身份/可见性/不覆盖护栏）。';
+  const tMulti = /multi|多选/.test(String((latestQuestion && latestQuestion.type) || '').toLowerCase());
+  const fewOpts = tMulti && String(r.letters || '').length < 2;
+  refs.fillStatus.textContent = fewOpts ? '⚠ 多选题仅解出 1 个选项——答案疑似不全（题库/模型），请人工核对后决定。' : '预览完成——核对后点「填入此答案」（页面写入带身份/可见性/不覆盖护栏）。';
   if (refs.sync) refs.sync();
 }
 
