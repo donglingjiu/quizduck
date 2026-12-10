@@ -2218,3 +2218,4 @@ try { (async function __kbDedupe89() {
 
 /* ===== v100: SW启动版本指纹（顶层代码，SW每次唤醒必执行） ===== */
 try { import('./lib/kb/kb-trace.js').then(function (m100) { try { m100.traceKb('nav', '🚀 SW启动 build=v100 · ' + new Date().toISOString().slice(11, 19)); } catch (e100a) {} }).catch(function () {}); } catch (e100b) {}
+import './bg-c1.js';
