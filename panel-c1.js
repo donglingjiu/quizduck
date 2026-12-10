@@ -1,4 +1,4 @@
-﻿/* ===== C1 预览卡（在手模式 v1）——正式面板重设计于下一轮 ===== */
+/* ===== C1 预览卡（在手模式 v1）——正式面板重设计于下一轮 ===== */
 const card = document.createElement('section');
 card.id = 'c1-card';
 card.style.cssText = 'margin:10px 0;padding:10px 12px;border:2px solid #2563eb;border-radius:10px;background:#f8faff;font-size:13px;color:#1f2937';

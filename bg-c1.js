@@ -1,4 +1,4 @@
-﻿/* ===== C1 bg 端 —— 独立 port 通道；旧 onMessage 管线零改动 ===== */
+/* ===== C1 bg 端 —— 独立 port 通道；旧 onMessage 管线零改动 ===== */
 import * as C1BANK from './lib/c1/bank.js';
 import * as C1SOLVE from './lib/c1/solve.js';
 import { traceC1 } from './lib/c1/trace.js';
