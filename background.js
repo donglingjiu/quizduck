@@ -1120,6 +1120,23 @@ function boundPageTarget(sender) {
 try {
   chrome.runtime.onMessage.addListener(function (msg88, _s88, send88) {
     if (msg88 && msg88.type === 'kbLoopClear') { try { globalThis.__kbLoopLog81 = []; } catch (_lE88) {} try { send88({ ok: true }); } catch (_lE88b) {} return; }
+    if (msg88 && msg88.type === 'kbSyllabusRunCurrent') {
+      (async function () {
+        try {
+          const tabs98 = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+          const tb98 = tabs98 && tabs98[0];
+          if (!tb98) return { ok: false, msg: '无活动标签页' };
+          const o98 = await chrome.scripting.executeScript({ target: { tabId: tb98.id }, func: function () { return String((document.body && document.body.innerText) || ''); } });
+          const txt98 = String(((o98 || []).map(function (x) { return x && x.result; }).filter(Boolean)[0]) || '').trim();
+          try { const _tm98 = await import('./lib/kb/kb-trace.js'); try { _tm98.traceKb('syl', '📜 bg当前页模式: tab=' + String(tb98.url || '').slice(0, 80) + ' · 正文 ' + txt98.length + ' 字'); } catch (_t98a) {} } catch (_t98b) {}
+          if (/答题卡/.test(txt98) && /下一题/.test(txt98)) return { ok: false, msg: '当前标签页是考试页（答题卡+下一题）——请先切到华为认证大纲/课程页标签再点当前页模式' };
+          if (txt98.length < 300) return { ok: false, msg: '当前标签页正文过短(' + txt98.length + '字)——请切到大纲/课程页标签' };
+          const m98c = await import('./lib/kb/syllabus.js');
+          return await m98c.runSyllabusPipeline(String(tb98.url || ''), { text: txt98 });
+        } catch (e98bg) { return { ok: false, msg: String((e98bg && e98bg.message) || e98bg) }; }
+      })().then(send88).catch(function () { try { send88({ ok: false, msg: '大纲管线异常' }); } catch (_xE98) {} });
+      return true;
+    }
     if (msg88 && msg88.type === 'kbSyllabusRun') {
       (async function () {
         try {
