@@ -1,70 +1,331 @@
-/* ===== C1 预览卡（在手模式 v1）——正式面板重设计于下一轮 ===== */
-const card = document.createElement('section');
-card.id = 'c1-card';
-card.style.cssText = 'margin:10px 0;padding:10px 12px;border:2px solid #2563eb;border-radius:10px;background:#f8faff;font-size:13px;color:#1f2937';
-card.innerHTML = [
-  '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">',
-  '<b style="color:#2563eb">🦆 C1 在手模式（预览）</b>',
-  '<span id="c1-dir" style="font-size:12px;color:#6b7280"></span>',
-  '</div>',
-  '<div id="c1-q" style="min-height:20px;color:#374151;line-height:1.5">点【读取当前题】识别页面题目</div>',
-  '<div id="c1-ans" style="margin-top:6px;color:#111;font-weight:600"></div>',
-  '<div id="c1-ev" style="margin-top:4px;font-size:12px;color:#6b7280;line-height:1.5"></div>',
-  '<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">',
-  '<button id="c1-read" style="padding:4px 10px;cursor:pointer">📖 读取当前题</button>',
-  '<button id="c1-solve" style="padding:4px 10px;cursor:pointer;background:#2563eb;color:#fff;border:none;border-radius:4px">🔍 求解本题</button>',
-  '<button id="c1-fill" style="padding:4px 10px;cursor:pointer">✓ 填入</button>',
-  '<button id="c1-mig" style="padding:4px 10px;cursor:pointer">📥 迁移旧库</button>',
-  '<button id="c1-log" style="padding:4px 10px;cursor:pointer">📋 日志</button>',
-  '</div>',
-  '<div id="c1-logbox" style="display:none;margin-top:6px;font-size:11px;color:#555;max-height:140px;overflow:auto;background:#fff;border:1px solid #e5e7eb;border-radius:6px;padding:6px"></div>'
-].join('');
-document.body.appendChild(card);
+/* C1 panel v2 — 寄生建国作答tab: 求解/填入/解析 + 判分导入(磁盘归档) + 题库管理(设置区动态节)
+   bank/grades/trace 面板直调(chrome.storage 面板可写); solve/fill 走 port c1-v2(session 密钥仅 SW 可读) */
+import * as bank from './lib/c1/bank.js';
+import { parseGradeText } from './lib/c1/grades.js';
+import { traceC1, clearC1Trace } from './lib/c1/trace.js';
+import { fsStatus, pickAndStoreDir, appendNew, loadProfile } from './lib/kb/kb-fs.js';
+import { extractText } from './lib/kb/kb-doc.js';
 
+
+
+const PORT = 'c1-v2';
 let port = null, seq = 0;
 const pending = new Map();
-function rpc(method, payload, timeoutMs) {
-  return new Promise((resolve) => {
-    try {
-      if (!port) {
-        port = chrome.runtime.connect({ name: 'c1' });
-        port.onMessage.addListener((m) => { if (m && m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); } });
-        port.onDisconnect.addListener(() => { port = null; });
-      }
-      const id = ++seq;
-      pending.set(id, resolve);
-      port.postMessage({ id: id, method: method, payload: payload || {} });
-      setTimeout(() => { if (pending.has(id)) { pending.delete(id); resolve({ ok: false, error: '超时' }); } }, timeoutMs || 150000);
-    } catch (e) { resolve({ ok: false, error: String((e && e.message) || e) }); }
+let latestQuestion = null, lastResult = null;
+const busy = { solve: false, fill: false };
+const refs = {};
+
+function rpc(action, payload) {
+  return new Promise(function (resolve, reject) {
+    const id = ++seq;
+    pending.set(id, { resolve: resolve, reject: reject });
+    ensurePort();
+    try { port.postMessage(Object.assign({ id: id, action: action }, payload || {})); }
+    catch (e) { pending.delete(id); reject(e); return; }
+    setTimeout(function () { if (pending.has(id)) { pending.delete(id); reject(new Error(action + ' 超时(180s)')); } }, 180000);
+  });
+}
+function ensurePort() {
+  if (port) return;
+  port = chrome.runtime.connect({ name: PORT });
+  port.onMessage.addListener(function (m) {
+    const p = pending.get(m && m.id);
+    if (!p) return;
+    pending.delete(m.id);
+    if (m.ok) p.resolve(m.data); else p.reject(new Error(m.error || '失败'));
+  });
+  port.onDisconnect.addListener(function () {
+    port = null;
+    pending.forEach(function (p) { p.reject(new Error('C1 通道断开——SW 可能休眠，重试即可')); });
+    pending.clear();
   });
 }
 
-let lastQ = null, lastR = null;
-const $ = (id) => document.getElementById(id);
-function showQ(q) { $('c1-q').textContent = '【' + (q.qtype || '?') + '】' + (q.stem || '').slice(0, 160); }
-function showR(r) {
-  if (!r) { $('c1-ans').textContent = ''; $('c1-ev').textContent = ''; return; }
-  $('c1-ans').textContent = r.letters ? ('✅ 答案 [' + r.letters + '] · ' + r.source + ' · ' + r.confidence + '%') : '❓ 未得出答案';
-  $('c1-ev').textContent = (r.evidence || []).join(' ｜ ');
+function el(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+function getDir() { return chrome.storage.local.get({ kbExamDir: '' }).then(function (d) { return d.kbExamDir || ''; }); }
+function qStem(q) { return String((q && (q.stem || q.title || q.text || q.question || q.body)) || ''); }
+function qOpts(q) { return (q && (q.options || q.choices)) || []; }
+
+chrome.runtime.onMessage.addListener(function (msg, sender) {
+  if (sender && sender.id && sender.id !== chrome.runtime.id) return;
+  if (msg && msg.type === 'state' && msg.state && msg.state.question) {
+    const q = msg.state.question;
+    if (qOpts(q).length || qStem(q)) { latestQuestion = q; renderQuestion(); }
+  }
+});
+
+function renderQuestion() {
+  if (!refs.q) return;
+  const q = latestQuestion, opts = qOpts(q), stem = qStem(q);
+  refs.q.textContent = '【' + String(q.type || '?') + '】' + (stem ? (stem.slice(0, 90) + (stem.length > 90 ? '…' : '')) : '（题干未提取到——按选项求解）') + ' · ' + opts.length + ' 选项';
+  if (refs.sync) refs.sync();
 }
 
-async function refreshDir() { const d = await chrome.storage.local.get({ kbExamDir: '' }); $('c1-dir').textContent = '方向: ' + (d.kbExamDir || '未设'); }
-refreshDir();
+function renderResult(r) {
+  const opts = qOpts(latestQuestion);
+  refs.conf.textContent = (r.confidence || 0) + '%' + (r.source ? ' · ' + r.source : '');
+  const lines = String(r.letters || '').split('').filter(Boolean).map(function (L) {
+    const o = opts.find(function (x) { return x && x.label === L; });
+    return L + '. ' + (o ? String(o.text || '').slice(0, 100) : '?');
+  });
+  refs.answer.textContent = lines.length ? lines.join('\n') : '（无字母答案）';
+  refs.expl.textContent = r.explanation || '';
+  refs.evList.textContent = (r.evidence && r.evidence.length) ? r.evidence.join('\n') : '（无依据行）';
+  refs.fillStatus.textContent = '预览完成——核对后点「填入此答案」（页面写入带身份/可见性/不覆盖护栏）。';
+  if (refs.sync) refs.sync();
+}
 
-$('c1-read').onclick = async () => { const r = await rpc('readQuestion'); if (r.ok) { lastQ = r; showQ(r); lastR = null; showR(null); } else { $('c1-q').textContent = '⚠ ' + (r.error || '读题失败'); } };
-$('c1-solve').onclick = async () => {
-  $('c1-ans').textContent = '⏳ 求解中…';
-  const r = await rpc('solve', {}, 150000);
-  if (r.ok) { lastQ = r.question; lastR = r.result; showQ(r.question); showR(r.result); } else { $('c1-ans').textContent = '⚠ ' + (r.error || '求解失败'); }
-};
-$('c1-fill').onclick = async () => {
-  if (!lastR || !lastR.letters) { $('c1-ans').textContent = '⚠ 先求解得出答案'; return; }
-  const r = await rpc('fill', { letters: lastR.letters });
-  if (r.ok) { $('c1-ev').textContent = '已填入 [' + r.want + ']（请核对页面勾选）'; } else { $('c1-ev').textContent = '⚠ 填入失败: ' + (r.error || ''); }
-};
-$('c1-mig').onclick = async () => { const r = await rpc('migrate'); $('c1-ev').textContent = r.ok ? ('迁移完成: ' + (r.migrated || 0) + ' 条入库（库 ' + r.size + '）' + (r.skipped ? '·已非空跳过' : '')) : ('⚠ ' + (r.error || '')); refreshDir(); };
-$('c1-log').onclick = async () => {
-  const box = $('c1-logbox');
-  if (box.style.display === 'none') { box.style.display = 'block'; const r = await rpc('trace'); box.textContent = (r.list || []).map((e) => new Date(e.at).toISOString().slice(11, 19) + ' ' + e.msg).join('\n') || '（空）'; }
-  else box.style.display = 'none';
-};
+async function onSolve() {
+  if (!latestQuestion) { refs.fillStatus.textContent = '请先用上方「重新读取 ↻」读取题目'; return; }
+  busy.solve = true; refs.sync();
+  refs.fillStatus.textContent = '求解中…（题库扫描 → 凭证映射 → 模型兜底）';
+  try {
+    const r = await rpc('solve', { question: latestQuestion, direction: await getDir() });
+    lastResult = r; renderResult(r);
+    traceC1('panel', '✅ C1求解 [' + (r.letters || '∅') + '] ' + (r.source || '') + ' ' + (r.confidence || 0) + '%' + (r.via ? ' · ' + r.via : ''));
+  } catch (e) {
+    refs.fillStatus.textContent = '✗ ' + String(e.message || e);
+    traceC1('panel', '✗ solve: ' + String(e.message || e).slice(0, 100));
+  }
+  busy.solve = false; refs.sync();
+}
+
+async function onFill() {
+  if (!lastResult || !lastResult.choiceIds || !lastResult.choiceIds.length) return;
+  busy.fill = true; refs.sync();
+  refs.fillStatus.textContent = '填入中…（page.js 五道护栏生效中）';
+  try {
+    const r = await rpc('fill', { question: latestQuestion, answer: { questionId: latestQuestion.questionId, type: latestQuestion.type, choiceIds: lastResult.choiceIds } });
+    refs.fillStatus.textContent = r.verified ? '✓ 已填入并回读核对一致' : '已按点击填入：' + (r.detail || '页面未暴露选中状态，请人工核对');
+    traceC1('panel', '✍ fill verified=' + r.verified);
+  } catch (e) {
+    refs.fillStatus.textContent = '✗ ' + String(e.message || e);
+    traceC1('panel', '✗ fill: ' + String(e.message || e).slice(0, 100));
+  }
+  busy.fill = false; refs.sync();
+}
+
+async function storeExcerpts(text) {
+  const d = await chrome.storage.local.get('c1Excerpts');
+  const list = d.c1Excerpts || [];
+  list.push({ text: String(text).slice(0, 4000), ts: Date.now() });
+  while (list.length > 300) list.shift();
+  await chrome.storage.local.set({ c1Excerpts: list });
+}
+
+async function tryArchive(kind, entries) {
+  try {
+    if (typeof fsStatus !== 'function' || typeof appendNew !== 'function') { refs.archNote.textContent = '（归档模块不可用——数据已存浏览器本地）'; return; }
+    const st = await fsStatus();
+    let dir = st && (st.dir || st.handle || null);
+    if (!dir && st && (st.hasDir || st.enabled) && typeof loadProfile === 'function') dir = await loadProfile();
+    if (!dir) { refs.archNote.textContent = '（未设置归档目录——点下方「选择归档目录」后自动留存）'; return; }
+    const body = entries.map(function (e) { return JSON.stringify({ kind: kind, q: e.q, a: e.a, pv: e.pv, d: e.d, at: Date.now() }); }).join('\n') + '\n';
+    const r = await appendNew(dir, 'c1-' + kind + '.jsonl', body);
+    refs.archNote.textContent = '已归档: ' + ((r && r.file) || ('c1-' + kind + '.jsonl'));
+  } catch (e) { refs.archNote.textContent = '归档暂不可用: ' + String(e.message || e).slice(0, 60); }
+}
+
+async function onGradeRun() {
+  const text = refs.gradeText.value.trim();
+  if (!text) { refs.gradeOut.textContent = '请粘贴成绩页文本（题干行 + 「正确答案：X」行，支持多题）'; return; }
+  refs.gradeRun.disabled = true;
+  try {
+    const entries = parseGradeText(text, await getDir());
+    if (!entries.length) { refs.gradeOut.textContent = '未解析出「题干+答案」对——请检查格式'; return; }
+    const r = await bank.applyGrades(entries);
+    refs.gradeOut.textContent = '入库: 凭证升级v1 ' + r.up + ' · 新增 ' + r.add + ' · 库 ' + r.size;
+    refs.gradeText.value = '';
+    refreshStats(); tryArchive('grades', entries);
+  } catch (e) { refs.gradeOut.textContent = '✗ ' + String(e.message || e); }
+  refs.gradeRun.disabled = false;
+}
+
+async function onFsPick() {
+  try {
+    if (typeof pickAndStoreDir !== 'function') throw new Error('归档目录功能不可用');
+    await pickAndStoreDir(); refreshFs();
+  } catch (e) { refs.fsStat.textContent = '✗ ' + String(e.message || e).slice(0, 60); }
+}
+
+async function refreshFs() {
+  if (!refs.fsStat) return;
+  try {
+    if (typeof fsStatus !== 'function') { refs.fsStat.textContent = '归档模块不可用'; return; }
+    const st = await fsStatus();
+    refs.fsStat.textContent = st && (st.dir || st.handle || st.hasDir || st.enabled) ? '✓ 归档目录已设置' : '未设置归档目录';
+  } catch (e) { refs.fsStat.textContent = '归档状态未知'; }
+}
+
+async function refreshStats() {
+  try {
+    const n = await bank.size();
+    const d = await chrome.storage.local.get('c1Excerpts');
+    const ex = (d.c1Excerpts || []).length;
+    const t = '库 ' + n + ' · 摘录 ' + ex;
+    if (refs.stat) refs.stat.textContent = t;
+    if (refs.mgmtStat) refs.mgmtStat.textContent = t;
+  } catch (e) {}
+}
+
+async function refreshTrace() {
+  if (!refs.traceList) return;
+  const d = await chrome.storage.local.get('c1Trace');
+  const list = (d.c1Trace || []).slice(-40);
+  refs.traceList.textContent = list.map(function (t) { return new Date(t.at).toLocaleTimeString() + ' ' + t.event + ' ' + t.msg; }).join('\n') || '（暂无日志）';
+}
+
+function wireMirror() {
+  const zj = document.getElementById('solve');
+  refs.sync = function () {
+    const gate = zj ? Boolean(zj.disabled) : false;
+    if (refs.solveBtn) refs.solveBtn.disabled = gate || busy.solve || !latestQuestion;
+    if (refs.fillBtn) refs.fillBtn.disabled = gate || busy.fill || !(lastResult && lastResult.choiceIds && lastResult.choiceIds.length);
+  };
+  if (zj && window.MutationObserver) new MutationObserver(function () { refs.sync(); }).observe(zj, { attributes: true, attributeFilter: ['disabled'] });
+  setInterval(function () { refs.sync(); }, 1500);
+  refs.sync();
+}
+
+function buildPracticeCard() {
+  const host = (function () { const pw = document.getElementById('practice-workspace'); if (pw) return pw; const rb = document.getElementById('read'); if (rb) { const sec = rb.closest('section') || rb.closest('div'); if (sec && sec.parentElement) return sec.parentElement; } return document.body; })();
+  if (document.getElementById('c1-card')) return;
+  const card = el('section', 'section'); card.id = 'c1-card';
+  const head = el('div', 'section-heading');
+  const h = el('h2', null, 'C1 在手作答'); h.id = 'c1-heading';
+  head.appendChild(h); head.appendChild(refs.stat = el('span', 'caption', ''));
+  card.appendChild(head);
+  refs.q = el('p', 'muted', '用上方「重新读取 ↻」读取题目后，这里显示题干摘要。');
+  card.appendChild(refs.q);
+  const row = el('div', 'button-row');
+  refs.solveBtn = el('button', 'primary', '求解本题'); refs.solveBtn.type = 'button'; refs.solveBtn.id = 'c1-solve';
+  refs.fillBtn = el('button', 'secondary', '填入此答案'); refs.fillBtn.type = 'button'; refs.fillBtn.id = 'c1-fill';
+  row.appendChild(refs.solveBtn); row.appendChild(refs.fillBtn); card.appendChild(row);
+  const rh = el('div', 'section-heading'); rh.appendChild(el('h3', null, 'C1 结果')); rh.appendChild(refs.conf = el('span', 'badge', ''));
+  card.appendChild(rh);
+  refs.answer = el('pre', 'preview answer', '（未求解）'); card.appendChild(refs.answer);
+  refs.expl = el('p', 'muted', ''); card.appendChild(refs.expl);
+  const ev = el('details'); ev.appendChild(el('summary', null, '依据'));
+  refs.evList = el('pre', 'caption', ''); ev.appendChild(refs.evList); card.appendChild(ev);
+  refs.fillStatus = el('p', 'caption', ''); card.appendChild(refs.fillStatus);
+  const gd = el('details', 'section'); gd.appendChild(el('summary', null, '判分导入（成绩页文本 → 凭证入库）'));
+  refs.gradeText = document.createElement('textarea');
+  refs.gradeText.placeholder = '粘贴成绩页文本：题干行 + 「正确答案：X」行（支持多题）';
+  refs.gradeText.rows = 5; refs.gradeText.style.width = '100%';
+  gd.appendChild(refs.gradeText);
+  const grow = el('div', 'button-row');
+  refs.gradeRun = el('button', 'primary', '解析并入库'); refs.gradeRun.type = 'button';
+  grow.appendChild(refs.gradeRun); gd.appendChild(grow);
+  refs.gradeOut = el('p', 'caption', ''); gd.appendChild(refs.gradeOut);
+  refs.archNote = el('p', 'caption', ''); gd.appendChild(refs.archNote);
+  const fsrow = el('div', 'button-row');
+  refs.fsStat = el('span', 'caption', ''); fsrow.appendChild(refs.fsStat);
+  refs.fsPick = el('button', 'quiet', '选择归档目录'); refs.fsPick.type = 'button';
+  fsrow.appendChild(refs.fsPick); gd.appendChild(fsrow);
+  card.appendChild(gd);
+  const td = el('details'); td.appendChild(el('summary', null, 'C1 日志（最近40条）'));
+  refs.traceList = el('pre', 'caption', ''); td.appendChild(refs.traceList);
+  const trow = el('div', 'button-row');
+  const tRef = el('button', 'quiet', '刷新'); tRef.type = 'button';
+  const tClr = el('button', 'quiet', '清空'); tClr.type = 'button';
+  trow.appendChild(tRef); trow.appendChild(tClr); td.appendChild(trow);
+  card.appendChild(td);
+  host.appendChild(card);
+  refs.solveBtn.addEventListener('click', onSolve);
+  refs.fillBtn.addEventListener('click', onFill);
+  refs.gradeRun.addEventListener('click', onGradeRun);
+  refs.fsPick.addEventListener('click', onFsPick);
+  tRef.addEventListener('click', refreshTrace);
+  tClr.addEventListener('click', async function () { await clearC1Trace(); refreshTrace(); });
+}
+
+function buildBankMgmt() {
+  const host = (function () { const ids = ['settings-view', 'settings', 'view-settings', 'settings-page', 'settings-panel']; for (const ii of ids) { const e2 = document.getElementById(ii); if (e2) return e2; } const alt = document.querySelector('[id*="setting" i], [data-view*="setting" i]'); return alt; })() || document.getElementById('c1-card');
+  if (!host || document.getElementById('c1-bank-mgmt')) return;
+  const det = el('details', 'section'); det.id = 'c1-bank-mgmt';
+  const sum = el('summary', null, '题库管理 · C1 ');
+  refs.mgmtStat = el('span', 'caption', ''); sum.appendChild(refs.mgmtStat);
+  det.appendChild(sum);
+  const box = el('div');
+  const row1 = el('div', 'button-row');
+  const exp = el('button', 'secondary', '导出 JSON'); exp.type = 'button';
+  const impLbl = el('span', 'caption', '导入 JSON：');
+  const imp = document.createElement('input'); imp.type = 'file'; imp.accept = '.json,application/json'; imp.style.maxWidth = '220px';
+  row1.appendChild(exp); row1.appendChild(impLbl); row1.appendChild(imp); box.appendChild(row1);
+  const row2 = el('div', 'button-row');
+  const pasteBtn = el('button', 'secondary', '粘贴文本入库'); pasteBtn.type = 'button';
+  const paste = document.createElement('input'); paste.type = 'file'; paste.accept = '.txt,.md,.json'; paste.style.maxWidth = '220px';
+  row2.appendChild(pasteBtn); row2.appendChild(paste); box.appendChild(row2);
+  const row3 = el('div', 'button-row');
+  const docBtn = el('button', 'secondary', '文档导入(PDF/DOCX/TXT)'); docBtn.type = 'button';
+  const doc = document.createElement('input'); doc.type = 'file'; doc.accept = '.pdf,.docx,.txt,.md,.json'; doc.style.maxWidth = '220px';
+  row3.appendChild(docBtn); row3.appendChild(doc); box.appendChild(row3);
+  refs.mgmtOut = el('p', 'caption', ''); box.appendChild(refs.mgmtOut);
+  det.appendChild(box);
+  host.appendChild(det);
+  exp.addEventListener('click', async function () {
+    try {
+      const d = await chrome.storage.local.get('c1Bank');
+      const data = { kind: 'c1-bank', version: 1, exportedAt: new Date().toISOString(), entries: d.c1Bank || {} };
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = 'c1-bank-' + Date.now() + '.json'; a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+      refs.mgmtOut.textContent = '已导出 ' + Object.keys(data.entries).length + ' 条';
+    } catch (e) { refs.mgmtOut.textContent = '✗ ' + String(e.message || e); }
+  });
+  async function importEntries(entries, tag) {
+    let ok = 0;
+    for (const en of entries) {
+      const q0 = String(en.q || en.stem || en.key || '').trim(); const a0 = String(en.a || en.letters || '').replace(/[^A-Fa-f]/g, '').toUpperCase(); if (q0.length >= 4 && a0) { const rr = await bank.applyGrades([{ q: q0.slice(0, 300), a: a0.slice(0, 6), pv: Number(en.pv || en.v || 0) || 0, d: String(en.d || '') }]); if (rr && (rr.up || rr.add)) ok++; }
+    }
+    refs.mgmtOut.textContent = tag + '入库 ' + ok + '/' + entries.length;
+    refreshStats();
+  }
+  imp.addEventListener('change', async function () {
+    const f = imp.files[0]; if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      const entries = Array.isArray(data) ? data : (data && data.entries ? Object.values(data.entries) : null);
+      if (!entries || !entries.length) throw new Error('无法识别的文件结构');
+      await importEntries(entries, 'JSON ');
+    } catch (e) { refs.mgmtOut.textContent = '✗ ' + String(e.message || e); }
+    imp.value = '';
+  });
+  paste.addEventListener('change', async function () {
+    const f = paste.files[0]; if (!f) return;
+    try {
+      const entries = parseGradeText(await f.text(), await getDir());
+      if (!entries.length) throw new Error('未解析出「题干+答案」对');
+      const r = await bank.applyGrades(entries);
+      refs.mgmtOut.textContent = '粘贴入库: 升级v1 ' + r.up + ' · 新增 ' + r.add;
+      refreshStats();
+    } catch (e) { refs.mgmtOut.textContent = '✗ ' + String(e.message || e); }
+    paste.value = '';
+  });
+  doc.addEventListener('change', async function () {
+    const f = doc.files[0]; if (!f) return;
+    try {
+      if (typeof extractText !== 'function') throw new Error('kb-doc 模块不可用');
+      refs.mgmtOut.textContent = '提取文本中…';
+      const text = await extractText(f);
+      const entries = parseGradeText(text, await getDir());
+      if (entries.length) {
+        const r = await bank.applyGrades(entries);
+        refs.mgmtOut.textContent = '结构化入库: 升级v1 ' + r.up + ' · 新增 ' + r.add + ' · 库 ' + r.size;
+      } else {
+        await storeExcerpts(text);
+        refs.mgmtOut.textContent = '未解析出「题干+答案」对——全文 ' + text.length + ' 字已存摘录库（不作假题库条目）';
+      }
+      refreshStats();
+    } catch (e) { refs.mgmtOut.textContent = '✗ ' + String(e.message || e); }
+    doc.value = '';
+  });
+}
+
+function init() {
+  buildPracticeCard(); buildBankMgmt(); wireMirror(); refreshStats(); refreshFs(); refreshTrace();
+  traceC1('panel', '🦆 C1 v2 就绪（寄生建国作答tab·题库管理已挂设置区）');
+  rpc('ping', {}).then(function (d) { traceC1('panel', '🔗 通道OK · 库 ' + (d && d.bank)); }).catch(function () {});
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

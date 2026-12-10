@@ -36,3 +36,7 @@
 
 ## 验收路径
 重载扩展错误页清零 → 读题（建国「重新读取↻」）→ C1 求解（看配置源与 via）→ 人工填入（护栏回读）→ 判分导入（v1 升级）→ 题库管理（导出/导入/文档）→ 磁盘归档
+## 轮次日志
+
+- 轮1 c1-ship：TODO台账独立入库✓；Phase6语法闸门拦截 panel-c1.js（init ping 行缺一右括号，我方笔误）——闸门首次实战生效，零坏码入库；4个完好文件留工作区。
+- 轮2 hotfix：括号修复 + 作答/设置宿主fallback链（settings-view/practice-workspace为未实证id）+ 导入JSON改走runtime实证的applyGrades（弃用未验证的putEntry）+ clearC1Trace条件兜底 + 全闸门重放后才提交。
