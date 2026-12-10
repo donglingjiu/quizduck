@@ -120,12 +120,17 @@ async function tryArchive(kind, entries) {
   try {
     if (typeof fsStatus !== 'function' || typeof appendNew !== 'function') { refs.archNote.textContent = '（归档模块不可用——数据已存浏览器本地）'; return; }
     const st = await fsStatus();
-    let dir = st && (st.dir || st.handle || null);
-    if (!dir && st && (st.hasDir || st.enabled) && typeof loadProfile === 'function') dir = await loadProfile();
-    if (!dir) { refs.archNote.textContent = '（未设置归档目录——点下方「选择归档目录」后自动留存）'; return; }
-    const body = entries.map(function (e) { return JSON.stringify({ kind: kind, q: e.q, a: e.a, pv: e.pv, d: e.d, at: Date.now() }); }).join('\n') + '\n';
-    const r = await appendNew(dir, 'c1-' + kind + '.jsonl', body);
-    refs.archNote.textContent = '已归档: ' + ((r && r.file) || ('c1-' + kind + '.jsonl'));
+    if (!st || !st.dir) { refs.archNote.textContent = '（未设置归档目录——点下方「选择归档目录」后自动留存）'; return; }
+    const items = (entries || []).map(function (e) {
+      const q0 = String(e.q || ''); const a0 = String(e.a || ''); const d0 = String(e.d || '');
+      return { hash: 'c1|' + kind + '|' + q0 + '|' + a0 + '|' + d0, text: q0, answer: a0, answerText: a0, explain: 'pv=' + (e.pv || 0), src: 'c1-' + kind, at: Date.now() };
+    }).filter(function (it) { return it.text && it.answer; });
+    if (!items.length) return;
+    const r = await appendNew('c1', kind, items);
+    if (r && r.reason === 'no-dir') { refs.archNote.textContent = '（未设置归档目录——数据已存浏览器本地）'; return; }
+    if (r && r.reason === 'permission') { refs.archNote.textContent = '（归档目录权限未授予——点「选择归档目录」重选一次即可）'; return; }
+    const n2 = (r && r.added) || 0;
+    refs.archNote.textContent = n2 ? ('已归档 ' + n2 + ' 条 → quizduck-kb/c1/' + kind + '.jsonl') : '（无新增——历史已归档过去重）';
   } catch (e) { refs.archNote.textContent = '归档暂不可用: ' + String(e.message || e).slice(0, 60); }
 }
 
@@ -170,7 +175,7 @@ async function refreshFs() {
   try {
     if (typeof fsStatus !== 'function') { refs.fsStat.textContent = '归档模块不可用'; return; }
     const st = await fsStatus();
-    refs.fsStat.textContent = st && (st.dir || st.handle || st.hasDir || st.enabled) ? '✓ 归档目录已设置' : '未设置归档目录';
+    refs.fsStat.textContent = st && st.dir ? ('✓ 归档: ' + st.dir + (st.granted ? '（已授权）' : '（待授权）')) : '未设置归档目录';
   } catch (e) { refs.fsStat.textContent = '归档状态未知'; }
 }
 
