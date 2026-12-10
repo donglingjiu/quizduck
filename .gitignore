@@ -25,3 +25,5 @@ probe-*.js
 
 dump-*.js
 probe-*.js
+# C1 本地数据导出（题库内容不入库）
+c1-bank-export.json
