@@ -1123,7 +1123,7 @@ try {
     if (msg88 && msg88.type === 'kbSyllabusRun') {
       (async function () {
         try {
-          const m88 = await import('./lib/kb/syllabus.js');
+          try { const _tm96 = await import('./lib/kb/kb-trace.js'); try { _tm96.traceKb('syl', '📜 bg收到大纲任务: ' + ((msg88 && msg88.text) ? ('当前页模式 ' + String(msg88.text).length + '字') : ('URL模式 ' + String((msg88 && msg88.url) || '').slice(0, 80)))); } catch (_t96a) {} } catch (_t96b) {} const m88 = await import('./lib/kb/syllabus.js');
           return await m88.runSyllabusPipeline(String(msg88.url || ''), msg88 || {});
         } catch (e88) { return { ok: false, msg: String((e88 && e88.message) || e88) }; }
       })().then(send88).catch(function () { try { send88({ ok: false, msg: '大纲管线异常' }); } catch (_xE88) {} });
