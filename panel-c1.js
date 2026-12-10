@@ -8,6 +8,7 @@ import { extractText } from './lib/kb/kb-doc.js';
 
 
 
+const C1_TYPE_CN = { single: '单选题', single_choice: '单选题', multiple: '多选题', multi: '多选题', multiple_choice: '多选题', judgement: '判断题', judge: '判断题', true_false: '判断题', completion: '填空题', fill: '填空题', blank: '填空题', code: '编程题', programming: '编程题', text: '简答题', short_answer: '简答题' };
 const PORT = 'c1-v2';
 let port = null, seq = 0;
 const pending = new Map();
@@ -57,7 +58,7 @@ chrome.runtime.onMessage.addListener(function (msg, sender) {
 function renderQuestion() {
   if (!refs.q) return;
   const q = latestQuestion, opts = qOpts(q), stem = qStem(q);
-  refs.q.textContent = '【' + String(q.type || '?') + '】' + (stem ? (stem.slice(0, 90) + (stem.length > 90 ? '…' : '')) : '（题干未提取到——按选项求解）') + ' · ' + opts.length + ' 选项';
+  refs.q.textContent = '【' + (C1_TYPE_CN[String(q.type || '').toLowerCase()] || String(q.type || '?')) + '】' + (stem ? (stem.replace(/^(\[|【)?(单选|多选|判断|填空|简答|编程)题(\]|】)?\s*/, '').slice(0, 90) + (stem.length > 90 ? '…' : '')) : '（题干未提取到——按选项求解）') + ' · ' + opts.length + ' 选项';
   if (refs.sync) refs.sync();
 }
 
@@ -66,7 +67,7 @@ function renderResult(r) {
   refs.conf.textContent = (r.confidence || 0) + '%' + (r.source ? ' · ' + r.source : '');
   const lines = String(r.letters || '').split('').filter(Boolean).map(function (L) {
     const o = opts.find(function (x) { return x && x.label === L; });
-    return L + '. ' + (o ? String(o.text || '').slice(0, 100) : '?');
+    return L + '. ' + (o ? String(o.text || '').replace(/^[A-Fa-f]\s*[:：.、)）]\s*/, '').replace(/\s*\n\s*/g, ' ').slice(0, 100) : '?');
   });
   refs.answer.textContent = lines.length ? lines.join('\n') : '（无字母答案）';
   refs.expl.textContent = r.explanation || '';
@@ -87,7 +88,7 @@ async function onSolve() {
     refs.fillStatus.textContent = '✗ ' + String(e.message || e);
     traceC1('panel', '✗ solve: ' + String(e.message || e).slice(0, 100));
   }
-  busy.solve = false; refs.sync();
+  busy.solve = false; refs.sync(); refreshTrace();
 }
 
 async function onFill() {
@@ -102,7 +103,7 @@ async function onFill() {
     refs.fillStatus.textContent = '✗ ' + String(e.message || e);
     traceC1('panel', '✗ fill: ' + String(e.message || e).slice(0, 100));
   }
-  busy.fill = false; refs.sync();
+  busy.fill = false; refs.sync(); refreshTrace();
 }
 
 async function storeExcerpts(text) {
@@ -138,7 +139,7 @@ async function onGradeRun() {
     refs.gradeText.value = '';
     refreshStats(); tryArchive('grades', entries);
   } catch (e) { refs.gradeOut.textContent = '✗ ' + String(e.message || e); }
-  refs.gradeRun.disabled = false;
+  refs.gradeRun.disabled = false; refreshTrace();
 }
 
 async function onFsPick() {
@@ -181,6 +182,8 @@ function wireMirror() {
     const gate = zj ? Boolean(zj.disabled) : false;
     if (refs.solveBtn) refs.solveBtn.disabled = gate || busy.solve || !latestQuestion;
     if (refs.fillBtn) refs.fillBtn.disabled = gate || busy.fill || !(lastResult && lastResult.choiceIds && lastResult.choiceIds.length);
+    refs.solveBtn.style.opacity = refs.solveBtn.disabled ? '0.55' : '1';
+    refs.fillBtn.style.opacity = refs.fillBtn.disabled ? '0.55' : '1';
   };
   if (zj && window.MutationObserver) new MutationObserver(function () { refs.sync(); }).observe(zj, { attributes: true, attributeFilter: ['disabled'] });
   setInterval(function () { refs.sync(); }, 1500);
@@ -323,8 +326,31 @@ function buildBankMgmt() {
   });
 }
 
+async function adoptRestored() {
+  try {
+    const ss = await chrome.storage.session.get('taskState');
+    const st = ss && ss.taskState;
+    const q = st && (st.question || (st.state && st.state.question));
+    if (q && !latestQuestion && (qOpts(q).length || qStem(q))) {
+      latestQuestion = q;
+      renderQuestion();
+      traceC1('panel', '📥 已接管建国恢复态题目（storage.session）');
+    }
+  } catch (e) {}
+}
+function hideLegacyControls() {
+  const ids = ['auto', 'solve', 'fill'];
+  let n = 0;
+  ids.forEach(function (id2) {
+    const b = document.getElementById(id2);
+    if (b) { b.style.display = 'none'; n++; }
+  });
+  if (n) traceC1('panel', '🙈 已隐藏建国重复按钮×' + n + '（auto/solve/fill——C1接管作答语义，read保留）');
+}
 function init() {
   buildPracticeCard(); buildBankMgmt(); wireMirror(); refreshStats(); refreshFs(); refreshTrace();
+  adoptRestored();
+  hideLegacyControls();
   traceC1('panel', '🦆 C1 v2 就绪（寄生建国作答tab·题库管理已挂设置区）');
   rpc('ping', {}).then(function (d) { traceC1('panel', '🔗 通道OK · 库 ' + (d && d.bank)); }).catch(function () {});
 }
