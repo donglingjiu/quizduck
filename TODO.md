@@ -1,0 +1,38 @@
+# QuizDuck · C1 在手模式 — 决策与进度台账
+
+维护协议：每轮修改前先拉仓库确认（P0 只读侦察）→ 基于真实状态输出修改脚本 → 落盘 → node --check 全绿 → import 链演练（含命名导出验证）→ 全部通过才 git commit。PS5.1 守则：禁 &&/||；读文件显式 UTF8；所有文件写入由 Node fs 完成（无 BOM）；编码真值只认 fs.readFileSync。
+
+## 定位（2026-12 对标结论）
+- 形态：Inline DOM 读题 + 本地题库 + 模型兜底 + 人工填入（WELearnHelper 的克制哲学 × ocsjs/云上全平台的能力面）
+- 三项全场独有：本地判分回环题库（pv 凭证→v1 权威）/ 五道填入护栏（page.js：身份陈旧·可见性·不覆盖人工编辑·绝不碰提交·模糊即中止）/ 全本地隐私
+- 纲领：读 → 求解 → 预览 → 人工填入；绝不自动提交
+
+## C1 完成体（本轮实施）
+- api.js v2：两段式建国配置（apiSettings → apiCredentials）优先，kbApiConfig 兜底（CLI 模式主路径）；错误文案透传；trace 记录配置源
+- solve.js v2：bank 扫描 → resolvers 映射（防御双路，trace 记 via）→ 模型兜底；产出建国 answer 形状 {letters, choiceIds, confidence, explanation, evidence}
+- grades.js（新）：成绩页文本解析 {q,a,pv,d}；pv 语义：正确答案/标准答案/参考答案=1，裸答案=0
+- bg-c1.js v2：port c1-v2 RPC（solve/fill/ping）；fill 走 pageAction(fill) 全帧注入，page.js 身份守卫自动拒绝错帧
+- panel-c1.js v2：寄生建国作答 tab（C1 卡：题干摘要/求解/填入/置信度/解析/依据/判分导入/磁盘归档/C1日志）；disabled 镜像建国 solve 按钮（合规门继承）；设置区动态追加题库管理（统计/导出JSON/导入JSON/粘贴导入/文档导入+摘录兜底）
+- bank.js / trace.js：不动（232 条库已实证）
+
+## 已定决策
+- 退役（KB 时代赘生物）：求解分析控制台、答题角色、自动翻题循环、题库直答开关、联网搜题开关、大纲爬取、DOM侦察、证据导出、整卷预取、题目拉取
+- 搬家保留：题库导入 → 设置·题库管理；题库备份 → 导出 JSON；复制日志/清空 → 记录 tab；题卡概念 → C1 卡继承
+- 模型双轨：建国 apiConfig（api-settings.js 密钥保险库三态，session 密钥仅 SW 可读）优先；kbApiConfig 兜底
+- 合规门：dataUseAccepted + connection 由建国按钮 disabled 输出，C1 镜像继承
+- 磁盘归档：面板侧触发（showDirectoryPicker 仅 window 上下文），判分/文档导入后 appendNew 追写 c1-*.jsonl
+- 建国「仅预览模式」即 C1 在手模式的原生形态：solve 按钮本义=仅预览答案，fill 按钮=人工填入——C1 复用同一交互语义
+
+## batch-3 名单（修正版，C1 验收通过后执行）
+- 删：panel.js L414 kb-panel 挂载行；归档 lib/kb/kb-panel.js、kb-quiz、kb-roles、syllabus 相关、course-page/controls/platforms/runtime；清 KB 存储键（kbApiConfig/kbWsStore/kbBankStore/kbExamDir/kbBridgedAt/kbConnState/kbLastError/kbSolveActive/kbLoopPauseAt——清前确认迁移完成）
+- 缓杀：lib/api-* 12 件套 + course-panel（建国设置页/网课 tab 活器官）
+- 清理：bg solverHealth 的 KB_CFG_READY 残段（bg L988 附近）
+
+## backlog（对标增量）
+- 背题模式：记录 tab 浏览 c1Bank（题干/答案/凭证/方向过滤）——对标云上全平台
+- 截图搜题 fallback：DOM 读不到时截图→OCR→同管线——对标 AI 原生系
+- 摘录库（c1Excerpts）接入模型求解参考（当前仅存储）
+- 图片题支持；resolvers 返回形状运行时核验（trace via 字段积累后校准）
+
+## 验收路径
+重载扩展错误页清零 → 读题（建国「重新读取↻」）→ C1 求解（看配置源与 via）→ 人工填入（护栏回读）→ 判分导入（v1 升级）→ 题库管理（导出/导入/文档）→ 磁盘归档
