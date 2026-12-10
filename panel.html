@@ -1,173 +1,174 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="zh-CN">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>答题鸭 QuizDuck · 让学习更简单，让知识更有趣</title><link rel="stylesheet" href="panel.css"><link rel="stylesheet" href="theme.css"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>绛旈楦?QuizDuck 路 璁╁涔犳洿绠€鍗曪紝璁╃煡璇嗘洿鏈夎叮</title><link rel="stylesheet" href="panel.css"><link rel="stylesheet" href="theme.css"></head>
 <body>
 <header class="header">
-<div class="brand"><img class="brand-logo" src="icons/icon-32.png" alt="答题鸭"><div><h1>答题鸭 <span class="version" id="panel-version">1.0.0</span></h1><p>让学习更简单，让知识更有趣</p></div></div>
-<button id="open-settings" class="settings-button" type="button" aria-controls="settings-view" aria-expanded="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3" fill="white"/><circle cx="15" cy="17" r="3" fill="white"/></svg>设置</button>
+<div class="brand"><img class="brand-logo" src="icons/icon-32.png" alt="绛旈楦?><div><h1>绛旈楦?<span class="version" id="panel-version">1.0.0</span></h1><p>璁╁涔犳洿绠€鍗曪紝璁╃煡璇嗘洿鏈夎叮</p></div></div>
+<button id="open-settings" class="settings-button" type="button" aria-controls="settings-view" aria-expanded="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3" fill="white"/><circle cx="15" cy="17" r="3" fill="white"/></svg>璁剧疆</button>
 </header>
-<div class="connection-strip"><p id="connection-status" class="status" role="status">正在检查模型配置…</p><span id="provider-summary" class="caption">Codex CLI</span></div>
+<div class="connection-strip"><p id="connection-status" class="status" role="status">姝ｅ湪妫€鏌ユā鍨嬮厤缃€?/p><span id="provider-summary" class="caption">Codex CLI</span></div>
 <div id="error" class="error global-error" role="alert" hidden></div>
-<div id="native-recovery" class="notice global-error" hidden><strong>本地桥连接需要恢复</strong><p>已安装本地桥时可重新检测；首次安装或更换浏览器时，打开设置获取对应命令。</p><div class="recovery-actions"><button id="retry-native" class="secondary" type="button">重新检测连接</button><a class="bridge-setup-link" href="native-setup.html" target="_blank" rel="noopener noreferrer">设置本地桥 →</a></div></div>
-<div id="page-recovery" class="notice global-error" hidden><p>回到练习页并等待题目加载后重试。需要授权时会请求当前站点的访问权限。</p><button id="retry-page" class="secondary" type="button">重新授权并读取</button><p class="caption">此操作只读取题目。</p></div>
-<div class="navigation-shell"><nav class="workspace-tabs" role="tablist" aria-label="工作区">
-<button id="tab-home" class="workspace-tab" role="tab" type="button" aria-selected="true" aria-controls="home-workspace"><span aria-hidden="true">◫</span>学习台</button>
-<button id="tab-course" class="workspace-tab" role="tab" type="button" aria-selected="false" aria-controls="course-workspace" tabindex="-1"><span aria-hidden="true">▷</span>网课</button>
-<button id="tab-practice" class="workspace-tab" role="tab" type="button" aria-selected="false" aria-controls="practice-workspace" tabindex="-1"><span aria-hidden="true">✧</span>作答</button>
-<button id="tab-records" class="workspace-tab" role="tab" type="button" aria-selected="false" aria-controls="records-workspace" tabindex="-1"><span aria-hidden="true">≡</span>记录<span id="record-total" class="nav-count" hidden>0</span></button>
+<div id="native-recovery" class="notice global-error" hidden><strong>鏈湴妗ヨ繛鎺ラ渶瑕佹仮澶?/strong><p>宸插畨瑁呮湰鍦版ˉ鏃跺彲閲嶆柊妫€娴嬶紱棣栨瀹夎鎴栨洿鎹㈡祻瑙堝櫒鏃讹紝鎵撳紑璁剧疆鑾峰彇瀵瑰簲鍛戒护銆?/p><div class="recovery-actions"><button id="retry-native" class="secondary" type="button">閲嶆柊妫€娴嬭繛鎺?/button><a class="bridge-setup-link" href="native-setup.html" target="_blank" rel="noopener noreferrer">璁剧疆鏈湴妗?鈫?/a></div></div>
+<div id="page-recovery" class="notice global-error" hidden><p>鍥炲埌缁冧範椤靛苟绛夊緟棰樼洰鍔犺浇鍚庨噸璇曘€傞渶瑕佹巿鏉冩椂浼氳姹傚綋鍓嶇珯鐐圭殑璁块棶鏉冮檺銆?/p><button id="retry-page" class="secondary" type="button">閲嶆柊鎺堟潈骞惰鍙?/button><p class="caption">姝ゆ搷浣滃彧璇诲彇棰樼洰銆?/p></div>
+<div class="navigation-shell"><nav class="workspace-tabs" role="tablist" aria-label="宸ヤ綔鍖?>
+<button id="tab-home" class="workspace-tab" role="tab" type="button" aria-selected="true" aria-controls="home-workspace"><span aria-hidden="true">鈼?/span>瀛︿範鍙?/button>
+<button id="tab-course" class="workspace-tab" role="tab" type="button" aria-selected="false" aria-controls="course-workspace" tabindex="-1"><span aria-hidden="true">鈻?/span>缃戣</button>
+<button id="tab-practice" class="workspace-tab" role="tab" type="button" aria-selected="false" aria-controls="practice-workspace" tabindex="-1"><span aria-hidden="true">鉁?/span>浣滅瓟</button>
+<button id="tab-records" class="workspace-tab" role="tab" type="button" aria-selected="false" aria-controls="records-workspace" tabindex="-1"><span aria-hidden="true">鈮?/span>璁板綍<span id="record-total" class="nav-count" hidden>0</span></button>
 </nav></div>
 <main>
 <div id="task-view">
 <div id="home-workspace" role="tabpanel" aria-labelledby="tab-home" class="workspace-pane">
-<div class="workspace-heading"><div><p class="eyebrow">AI 学习助手</p><h2>从当前页面开始学习</h2><p class="muted">AI 为你解读页面内容，提供学习指导</p></div><span class="badge">本机保存</span></div>
+<div class="workspace-heading"><div><p class="eyebrow">AI 瀛︿範鍔╂墜</p><h2>浠庡綋鍓嶉〉闈㈠紑濮嬪涔?/h2><p class="muted">AI 涓轰綘瑙ｈ椤甸潰鍐呭锛屾彁渚涘涔犳寚瀵?/p></div><span class="badge">鏈満淇濆瓨</span></div>
 <section class="section context-card" aria-labelledby="context-title">
-<div class="section-heading"><span id="context-kind" class="badge">当前页面</span><button id="context-refresh" class="quiet" type="button" aria-label="刷新当前页面识别">刷新 ↻</button></div>
-<h3 id="context-title">正在查看当前页面…</h3><p id="context-host" class="caption"></p><p id="context-hint" class="muted">只识别页面类型，不会自动播放、调用 AI 或提交。</p>
-<button id="context-inspect" class="primary wide" type="button" disabled>识别当前页面 →</button>
+<div class="section-heading"><span id="context-kind" class="badge">褰撳墠椤甸潰</span><button id="context-refresh" class="quiet" type="button" aria-label="鍒锋柊褰撳墠椤甸潰璇嗗埆">鍒锋柊 鈫?/button></div>
+<h3 id="context-title">姝ｅ湪鏌ョ湅褰撳墠椤甸潰鈥?/h3><p id="context-host" class="caption"></p><p id="context-hint" class="muted">鍙瘑鍒〉闈㈢被鍨嬶紝涓嶄細鑷姩鎾斁銆佽皟鐢?AI 鎴栨彁浜ゃ€?/p>
+<button id="context-inspect" class="primary wide" type="button" disabled>璇嗗埆褰撳墠椤甸潰 鈫?/button>
 </section>
 <div class="home-task-grid">
-<button class="section task-card" type="button" data-workspace="practice"><span class="task-card-icon" aria-hidden="true">✧</span><span><strong>AI 助答</strong><small id="home-practice-status">准备就绪</small><span id="home-practice-title" class="caption">选择 · 填空 · 编程 · 日志修正</span></span><span aria-hidden="true">→</span></button>
-<button class="section task-card" type="button" data-workspace="course"><span class="task-card-icon" aria-hidden="true">▷</span><span><strong>网课识别 · 随堂练习</strong><small id="home-course-status">尚未识别课程</small><span id="home-course-title" class="caption">AI 参考答案 · 人工确认 · 随堂作答</span></span><span aria-hidden="true">→</span></button>
+<button class="section task-card" type="button" data-workspace="practice"><span class="task-card-icon" aria-hidden="true">鉁?/span><span><strong>AI 鍔╃瓟</strong><small id="home-practice-status">鍑嗗灏辩华</small><span id="home-practice-title" class="caption">閫夋嫨 路 濉┖ 路 缂栫▼ 路 鏃ュ織淇</span></span><span aria-hidden="true">鈫?/span></button>
+<button class="section task-card" type="button" data-workspace="course"><span class="task-card-icon" aria-hidden="true">鈻?/span><span><strong>缃戣璇嗗埆 路 闅忓爞缁冧範</strong><small id="home-course-status">灏氭湭璇嗗埆璇剧▼</small><span id="home-course-title" class="caption">AI 鍙傝€冪瓟妗?路 浜哄伐纭 路 闅忓爞浣滅瓟</span></span><span aria-hidden="true">鈫?/span></button>
 </div>
-<section class="section connection-card" aria-labelledby="home-model-heading"><div class="section-heading"><h2 id="home-model-heading">AI 连接</h2><button class="quiet" type="button" data-settings-target="connection">连接设置 →</button></div><strong id="home-model-name">本地 CLI</strong><p id="home-model-status" class="muted">正在检查配置…</p><p id="home-consent-hint" class="caption"></p><button id="home-consent" class="quiet" type="button" data-workspace="practice" hidden>阅读 AI 数据说明 →</button><p class="caption">仅在解题时，题目数据才会发送给你选定的服务商。</p></section>
-<section class="section platform-section" aria-labelledby="platform-title"><div class="section-heading"><h2 id="platform-title">支持的网课平台</h2></div><div id="platform-links" class="platform-links"></div><p class="caption">仅预置这四个平台的有限站点权限，用于识别课程与题目；平台改版、登录或验证需要人工处理。</p></section>
+<section class="section connection-card" aria-labelledby="home-model-heading"><div class="section-heading"><h2 id="home-model-heading">AI 杩炴帴</h2><button class="quiet" type="button" data-settings-target="connection">杩炴帴璁剧疆 鈫?/button></div><strong id="home-model-name">鏈湴 CLI</strong><p id="home-model-status" class="muted">姝ｅ湪妫€鏌ラ厤缃€?/p><p id="home-consent-hint" class="caption"></p><button id="home-consent" class="quiet" type="button" data-workspace="practice" hidden>闃呰 AI 鏁版嵁璇存槑 鈫?/button><p class="caption">浠呭湪瑙ｉ鏃讹紝棰樼洰鏁版嵁鎵嶄細鍙戦€佺粰浣犻€夊畾鐨勬湇鍔″晢銆?/p></section>
+<section class="section platform-section" aria-labelledby="platform-title"><div class="section-heading"><h2 id="platform-title">鏀寔鐨勭綉璇惧钩鍙?/h2></div><div id="platform-links" class="platform-links"></div><p class="caption">浠呴缃繖鍥涗釜骞冲彴鐨勬湁闄愮珯鐐规潈闄愶紝鐢ㄤ簬璇嗗埆璇剧▼涓庨鐩紱骞冲彴鏀圭増銆佺櫥褰曟垨楠岃瘉闇€瑕佷汉宸ュ鐞嗐€?/p></section>
 </div>
 <div id="practice-workspace" role="tabpanel" aria-labelledby="tab-practice" class="workspace-pane" hidden>
-<div class="workspace-heading"><div><p class="eyebrow">AI 助答</p><h2>理解问题，再填写</h2></div><button class="quiet" type="button" data-settings-target="practice">作答设置 →</button></div>
+<div class="workspace-heading"><div><p class="eyebrow">AI 鍔╃瓟</p><h2>鐞嗚В闂锛屽啀濉啓</h2></div><button class="quiet" type="button" data-settings-target="practice">浣滅瓟璁剧疆 鈫?/button></div>
 <section id="data-consent" class="section notice" aria-labelledby="data-use-title" hidden>
-<h2 id="data-use-title">开始前，了解数据如何使用</h2>
-<p>求解会把识别出的题目、选项、代码和去除查询参数的页面地址发送给你选定的 API 或本地 CLI 对应服务商；开启自动修正时，也会发送当前执行日志。AI 可能出错，请仅在获准使用辅助工具的练习中使用。</p>
-<p>配置和作答记录保存在当前浏览器，不做云同步。扩展没有自建数据集、遥测或自动上传反馈；服务商可能另行保留请求并收费。<a href="help.html#privacy" target="_blank" rel="noopener noreferrer">完整隐私说明</a></p>
-<label class="checkbox"><input id="data-consent-check" type="checkbox"><span>我已阅读并同意按上述方式向所选服务商发送练习数据。</span></label>
-<button id="accept-data-use" class="primary" type="button" disabled>确认并启用 AI 功能</button>
+<h2 id="data-use-title">寮€濮嬪墠锛屼簡瑙ｆ暟鎹浣曚娇鐢?/h2>
+<p>姹傝В浼氭妸璇嗗埆鍑虹殑棰樼洰銆侀€夐」銆佷唬鐮佸拰鍘婚櫎鏌ヨ鍙傛暟鐨勯〉闈㈠湴鍧€鍙戦€佺粰浣犻€夊畾鐨?API 鎴栨湰鍦?CLI 瀵瑰簲鏈嶅姟鍟嗭紱寮€鍚嚜鍔ㄤ慨姝ｆ椂锛屼篃浼氬彂閫佸綋鍓嶆墽琛屾棩蹇椼€侫I 鍙兘鍑洪敊锛岃浠呭湪鑾峰噯浣跨敤杈呭姪宸ュ叿鐨勭粌涔犱腑浣跨敤銆?/p>
+<p>閰嶇疆鍜屼綔绛旇褰曚繚瀛樺湪褰撳墠娴忚鍣紝涓嶅仛浜戝悓姝ャ€傛墿灞曟病鏈夎嚜寤烘暟鎹泦銆侀仴娴嬫垨鑷姩涓婁紶鍙嶉锛涙湇鍔″晢鍙兘鍙﹁淇濈暀璇锋眰骞舵敹璐广€?a href="help.html#privacy" target="_blank" rel="noopener noreferrer">瀹屾暣闅愮璇存槑</a></p>
+<label class="checkbox"><input id="data-consent-check" type="checkbox"><span>鎴戝凡闃呰骞跺悓鎰忔寜涓婅堪鏂瑰紡鍚戞墍閫夋湇鍔″晢鍙戦€佺粌涔犳暟鎹€?/span></label>
+<button id="accept-data-use" class="primary" type="button" disabled>纭骞跺惎鐢?AI 鍔熻兘</button>
 </section>
 <div class="practice-grid">
 <section class="section question-section" aria-labelledby="question-title">
-<div class="section-heading"><h2 id="question-title">当前题目</h2><button id="read" class="quiet" type="button">重新读取 <span aria-hidden="true">↻</span></button></div>
-<div id="empty" class="empty"><span aria-hidden="true">↗</span><p>从当前网页开始</p><small>打开练习页，点击"重新读取"识别题目。</small></div>
-<div id="question" hidden><div class="question-meta"><span id="question-type" class="badge"></span><span id="question-site" class="caption"></span></div><h3 id="question-name"></h3><p id="editor-status" class="caption"></p><details><summary>查看识别内容</summary><pre id="question-body" class="preview"></pre></details></div>
-<div class="question-tools"><button id="permission" class="quiet" type="button">授权本站</button><span aria-hidden="true">·</span><button id="page-controls" class="quiet" type="button">启用页内组件</button></div>
+<div class="section-heading"><h2 id="question-title">褰撳墠棰樼洰</h2><button id="read" class="quiet" type="button">閲嶆柊璇诲彇 <span aria-hidden="true">鈫?/span></button></div>
+<div id="empty" class="empty"><span aria-hidden="true">鈫?/span><p>浠庡綋鍓嶇綉椤靛紑濮?/p><small>鎵撳紑缁冧範椤碉紝鐐瑰嚮"閲嶆柊璇诲彇"璇嗗埆棰樼洰銆?/small></div>
+<div id="question" hidden><div class="question-meta"><span id="question-type" class="badge"></span><span id="question-site" class="caption"></span></div><h3 id="question-name"></h3><p id="editor-status" class="caption"></p><details><summary>鏌ョ湅璇嗗埆鍐呭</summary><pre id="question-body" class="preview"></pre></details></div>
+<div class="question-tools"><button id="permission" class="quiet" type="button">鎺堟潈鏈珯</button><span aria-hidden="true">路</span><button id="page-controls" class="quiet" type="button">鍚敤椤靛唴缁勪欢</button></div>
 </section>
 <section class="section action-section" aria-labelledby="actions-title">
-<div class="section-heading"><h2 id="actions-title">开始作答</h2><span id="task-summary" class="caption"></span></div>
-<div class="button-row"><button id="auto" class="primary" type="button">开始答题 <span aria-hidden="true">→</span></button><button id="solve" class="secondary" type="button">仅预览答案</button></div>
-<div id="task-controls" class="button-row" hidden><button id="pause" class="secondary" type="button">暂停</button><button id="stop" class="danger" type="button">停止任务</button></div>
-<p id="task-status" class="task-status" aria-live="polite">准备就绪</p>
-<p id="practice-hint" class="caption">置信度达到 80% 后自动填写，最终提交由你操作。</p>
+<div class="section-heading"><h2 id="actions-title">寮€濮嬩綔绛?/h2><span id="task-summary" class="caption"></span></div>
+<div class="button-row"><button id="auto" class="primary" type="button">寮€濮嬬瓟棰?<span aria-hidden="true">鈫?/span></button><button id="solve" class="secondary" type="button">浠呴瑙堢瓟妗?/button></div>
+<div id="task-controls" class="button-row" hidden><button id="pause" class="secondary" type="button">鏆傚仠</button><button id="stop" class="danger" type="button">鍋滄浠诲姟</button></div>
+<p id="task-status" class="task-status" aria-live="polite">鍑嗗灏辩华</p>
+<p id="practice-hint" class="caption">缃俊搴﹁揪鍒?80% 鍚庤嚜鍔ㄥ～鍐欙紝鏈€缁堟彁浜ょ敱浣犳搷浣溿€?/p>
 </section>
 <section id="answer-section" class="section" aria-labelledby="answer-title" hidden>
-<div class="section-heading"><h2 id="answer-title">答案预览</h2><span id="confidence" class="badge"></span></div><pre id="answer-body" class="preview answer"></pre><p id="explanation" class="muted"></p><p id="fill-status" class="caption" aria-live="polite"></p><div class="button-row"><button id="fill" class="secondary" type="button">填入此答案</button><button id="run" class="quiet" type="button">执行样例</button></div>
+<div class="section-heading"><h2 id="answer-title">绛旀棰勮</h2><span id="confidence" class="badge"></span></div><pre id="answer-body" class="preview answer"></pre><p id="explanation" class="muted"></p><p id="fill-status" class="caption" aria-live="polite"></p><div class="button-row"><button id="fill" class="secondary" type="button">濉叆姝ょ瓟妗?/button><button id="run" class="quiet" type="button">鎵ц鏍蜂緥</button></div>
 </section>
 </div>
-<footer><span class="shortcut">Alt ⇧ N</span> 开始 / 暂停 / 继续<span class="footer-note">运行中的任务绑定启动时的练习页</span></footer>
+<footer><span class="shortcut">Alt 鈬?N</span> 寮€濮?/ 鏆傚仠 / 缁х画<span class="footer-note">杩愯涓殑浠诲姟缁戝畾鍚姩鏃剁殑缁冧範椤?/span></footer>
 </div>
 <div id="course-workspace" role="tabpanel" aria-labelledby="tab-course" class="workspace-pane" hidden>
-<div class="workspace-heading"><div><p class="eyebrow">课程识别</p><h2>读取课程上下文</h2></div></div>
+<div class="workspace-heading"><div><p class="eyebrow">璇剧▼璇嗗埆</p><h2>璇诲彇璇剧▼涓婁笅鏂?/h2></div></div>
 <div class="course-grid">
 <section class="section course-overview" aria-labelledby="course-heading">
-<div class="section-heading"><h2 id="course-heading">课程识别</h2><button id="course-scan" class="quiet" type="button">识别当前课程 ↻</button></div>
-<p class="caption">只读取课程结构、章节目录与随堂题；不自动播放、不代替你操作页面。</p>
-<div class="course-status-row"><span id="course-status" class="badge" role="status">尚未识别</span></div>
+<div class="section-heading"><h2 id="course-heading">璇剧▼璇嗗埆</h2><button id="course-scan" class="quiet" type="button">璇嗗埆褰撳墠璇剧▼ 鈫?/button></div>
+<p class="caption">鍙鍙栬绋嬬粨鏋勩€佺珷鑺傜洰褰曚笌闅忓爞棰橈紱涓嶈嚜鍔ㄦ挱鏀俱€佷笉浠ｆ浛浣犳搷浣滈〉闈€?/p>
+<div class="course-status-row"><span id="course-status" class="badge" role="status">灏氭湭璇嗗埆</span></div>
 <p id="course-message" class="course-message" aria-live="polite"></p>
 <div id="course-error" class="error" role="alert" hidden></div>
-<div id="course-empty" class="course-empty"><strong>先打开已登录的课程页面</strong><p>进入课程视频页或章节目录，点击"识别当前课程"。平台改版或播放器尚未加载时，可先在原页面手动打开视频。</p></div>
-<div id="course-current" hidden><span id="course-platform" class="caption"></span><h3 id="course-name"></h3><p id="course-chapter" class="muted"></p><progress id="course-progress" max="100" value="0" aria-label="当前播放位置（仅识别展示）"></progress><p id="course-progress-label" class="caption"></p></div>
-<button id="course-settings-open" class="quiet" type="button" hidden></button><div class="button-row"><button id="course-focus" class="quiet" type="button">回到课程页 ↗</button></div>
+<div id="course-empty" class="course-empty"><strong>鍏堟墦寮€宸茬櫥褰曠殑璇剧▼椤甸潰</strong><p>杩涘叆璇剧▼瑙嗛椤垫垨绔犺妭鐩綍锛岀偣鍑?璇嗗埆褰撳墠璇剧▼"銆傚钩鍙版敼鐗堟垨鎾斁鍣ㄥ皻鏈姞杞芥椂锛屽彲鍏堝湪鍘熼〉闈㈡墜鍔ㄦ墦寮€瑙嗛銆?/p></div>
+<div id="course-current" hidden><span id="course-platform" class="caption"></span><h3 id="course-name"></h3><p id="course-chapter" class="muted"></p><progress id="course-progress" max="100" value="0" aria-label="褰撳墠鎾斁浣嶇疆锛堜粎璇嗗埆灞曠ず锛?></progress><p id="course-progress-label" class="caption"></p></div>
+<button id="course-settings-open" class="quiet" type="button" hidden></button><div class="button-row"><button id="course-focus" class="quiet" type="button">鍥炲埌璇剧▼椤?鈫?/button></div>
 </section>
 <section id="course-quiz" class="section" aria-labelledby="course-quiz-heading" hidden>
-<div class="section-heading"><h2 id="course-quiz-heading">随堂练习</h2><button id="course-show-answer" class="quiet" type="button">查看答案 →</button></div>
+<div class="section-heading"><h2 id="course-quiz-heading">闅忓爞缁冧範</h2><button id="course-show-answer" class="quiet" type="button">鏌ョ湅绛旀 鈫?/button></div>
 <p id="course-question-count" class="caption" aria-live="polite"></p>
-<div class="button-row"><button id="course-preview" class="secondary" type="button">仅预览答案</button><button id="course-fill" class="primary" type="button">解题并填写</button></div>
+<div class="button-row"><button id="course-preview" class="secondary" type="button">浠呴瑙堢瓟妗?/button><button id="course-fill" class="primary" type="button">瑙ｉ骞跺～鍐?/button></div>
 <p id="course-ai-hint" class="caption"></p>
 </section>
 <section class="section directory-section" aria-labelledby="course-directory-heading">
-<div class="section-heading"><h2 id="course-directory-heading">当前可见目录</h2><span id="course-chapter-count" class="caption">0 项</span></div>
-<p id="course-directory-empty" class="muted">尚未读到目录。</p>
-<div class="directory-tools"><label for="course-directory-search" class="sr-only">搜索章节名称</label><input id="course-directory-search" type="search" placeholder="搜索章节名称" autocomplete="off"><button id="course-locate" class="quiet" type="button">定位当前</button></div>
-<p id="course-filter-empty" class="caption" hidden>没有匹配的章节，请尝试其他关键词。</p>
-<ol id="course-chapters" class="course-chapters" aria-label="课程章节目录"></ol>
+<div class="section-heading"><h2 id="course-directory-heading">褰撳墠鍙鐩綍</h2><span id="course-chapter-count" class="caption">0 椤?/span></div>
+<p id="course-directory-empty" class="muted">灏氭湭璇诲埌鐩綍銆?/p>
+<div class="directory-tools"><label for="course-directory-search" class="sr-only">鎼滅储绔犺妭鍚嶇О</label><input id="course-directory-search" type="search" placeholder="鎼滅储绔犺妭鍚嶇О" autocomplete="off"><button id="course-locate" class="quiet" type="button">瀹氫綅褰撳墠</button></div>
+<p id="course-filter-empty" class="caption" hidden>娌℃湁鍖归厤鐨勭珷鑺傦紝璇峰皾璇曞叾浠栧叧閿瘝銆?/p>
+<ol id="course-chapters" class="course-chapters" aria-label="璇剧▼绔犺妭鐩綍"></ol>
 </section>
 </div>
 </div>
 <div id="records-workspace" role="tabpanel" aria-labelledby="tab-records" class="workspace-pane" hidden>
-<div class="workspace-heading"><div><p class="eyebrow">学习记录</p><h2>过程可见，问题可追溯</h2></div></div>
-<p class="workspace-description caption">仅保存在当前浏览器会话。各任务最新在上，不包含 API Key；反馈前请检查并去除私有内容。</p>
-<div class="record-filters" role="group" aria-label="记录类型"><button type="button" data-record-filter="all" aria-pressed="true">全部</button><button type="button" data-record-filter="practice" aria-pressed="false">作答</button><button type="button" data-record-filter="course" aria-pressed="false">课程</button></div>
+<div class="workspace-heading"><div><p class="eyebrow">瀛︿範璁板綍</p><h2>杩囩▼鍙锛岄棶棰樺彲杩芥函</h2></div></div>
+<p class="workspace-description caption">浠呬繚瀛樺湪褰撳墠娴忚鍣ㄤ細璇濄€傚悇浠诲姟鏈€鏂板湪涓婏紝涓嶅寘鍚?API Key锛涘弽棣堝墠璇锋鏌ュ苟鍘婚櫎绉佹湁鍐呭銆?/p>
+<div class="record-filters" role="group" aria-label="璁板綍绫诲瀷"><button type="button" data-record-filter="all" aria-pressed="true">鍏ㄩ儴</button><button type="button" data-record-filter="practice" aria-pressed="false">浣滅瓟</button><button type="button" data-record-filter="course" aria-pressed="false">璇剧▼</button></div>
 <div class="records-grid"><div data-record-kind="practice">
-<details class="section log-section" open><summary>任务记录 <span class="caption">最新在上 · <span id="log-count">0</span></span></summary><div class="log-tools"><button id="clear-history" class="quiet" type="button">清除作答记录</button><button id="log-latest" class="quiet" type="button" hidden>回到最新</button></div><ul id="log" aria-label="任务记录，最新在上" tabindex="0" aria-live="polite"></ul></details></div><div data-record-kind="course">
-<details class="section log-section" open><summary>课程记录 <span class="caption">最新在上 · <span id="course-log-count">0</span></span></summary><div class="log-tools"><button id="course-clear" class="quiet" type="button">清除课程记录</button><button id="course-log-latest" class="quiet" type="button" hidden>回到最新</button></div><ul id="course-log" class="course-log" aria-label="课程记录，最新在上" tabindex="0" aria-live="polite"></ul></details></div></div>
+<details class="section log-section" open><summary>浠诲姟璁板綍 <span class="caption">鏈€鏂板湪涓?路 <span id="log-count">0</span></span></summary><div class="log-tools"><button id="clear-history" class="quiet" type="button">娓呴櫎浣滅瓟璁板綍</button><button id="log-latest" class="quiet" type="button" hidden>鍥炲埌鏈€鏂?/button></div><ul id="log" aria-label="浠诲姟璁板綍锛屾渶鏂板湪涓? tabindex="0" aria-live="polite"></ul></details></div><div data-record-kind="course">
+<details class="section log-section" open><summary>璇剧▼璁板綍 <span class="caption">鏈€鏂板湪涓?路 <span id="course-log-count">0</span></span></summary><div class="log-tools"><button id="course-clear" class="quiet" type="button">娓呴櫎璇剧▼璁板綍</button><button id="course-log-latest" class="quiet" type="button" hidden>鍥炲埌鏈€鏂?/button></div><ul id="course-log" class="course-log" aria-label="璇剧▼璁板綍锛屾渶鏂板湪涓? tabindex="0" aria-live="polite"></ul></details></div></div>
 </div>
 </div>
 <div id="settings-view" hidden>
-<div class="settings-heading"><button id="close-settings" class="quiet" type="button">← 返回工作区</button><h2 tabindex="-1" id="settings-title">设置</h2><p class="muted">连接与作答偏好，一处管理。</p></div>
-<div class="settings-layout"><nav class="settings-nav" role="tablist" aria-label="设置分类">
-<button id="setting-connection" type="button" role="tab" aria-selected="true" aria-controls="settings-connection" data-settings-tab="connection">模型连接</button>
-<button id="setting-practice" type="button" role="tab" aria-selected="false" aria-controls="settings-practice" tabindex="-1" data-settings-tab="practice">作答策略</button>
-<button id="setting-general" type="button" role="tab" aria-selected="false" aria-controls="settings-general" tabindex="-1" data-settings-tab="general">通用</button>
+<div class="settings-heading"><button id="close-settings" class="quiet" type="button">鈫?杩斿洖宸ヤ綔鍖?/button><h2 tabindex="-1" id="settings-title">璁剧疆</h2><p class="muted">杩炴帴涓庝綔绛斿亸濂斤紝涓€澶勭鐞嗐€?/p></div>
+<div class="settings-layout"><nav class="settings-nav" role="tablist" aria-label="璁剧疆鍒嗙被">
+<button id="setting-connection" type="button" role="tab" aria-selected="true" aria-controls="settings-connection" data-settings-tab="connection">妯″瀷杩炴帴</button>
+<button id="setting-practice" type="button" role="tab" aria-selected="false" aria-controls="settings-practice" tabindex="-1" data-settings-tab="practice">浣滅瓟绛栫暐</button>
+<button id="setting-general" type="button" role="tab" aria-selected="false" aria-controls="settings-general" tabindex="-1" data-settings-tab="general">閫氱敤</button>
 </nav><div class="settings-content">
 <div id="settings-connection" data-settings-panel="connection" role="tabpanel" aria-labelledby="setting-connection">
 <section class="section" aria-labelledby="connection-title">
-<div class="section-heading"><h2 id="connection-title">模型连接</h2><button id="refresh" class="quiet" type="button">刷新连接</button></div>
-<label for="connection-mode">使用方式</label><select id="connection-mode" hidden><option value="local">本地模式 · 使用已安装的 CLI</option><option value="api">API 模式 · 无需 CLI 或本地桥</option></select>
+<div class="section-heading"><h2 id="connection-title">妯″瀷杩炴帴</h2><button id="refresh" class="quiet" type="button">鍒锋柊杩炴帴</button></div>
+<label for="connection-mode">浣跨敤鏂瑰紡</label><select id="connection-mode" hidden><option value="local">鏈湴妯″紡 路 浣跨敤宸插畨瑁呯殑 CLI</option><option value="api">API 妯″紡 路 鏃犻渶 CLI 鎴栨湰鍦版ˉ</option></select>
 <div id="local-settings" class="connection-fields" hidden>
-<label for="provider">使用哪个 CLI</label><select id="provider"><option value="codex">Codex CLI</option><option value="claude">Claude Code</option><option value="gemini">Gemini CLI</option><option value="qwen">Qwen Code · 通义千问</option><option value="kimi">Kimi CLI · 月之暗面</option></select>
-<p id="provider-detail" class="muted">使用 CLI 现有登录和配置，无需在插件填写 API Key。国产模型也可通过已配置兼容服务的 Claude Code / Codex 使用。</p><p id="config-detail" class="caption"></p>
-<a class="bridge-setup-link" href="native-setup.html" target="_blank" rel="noopener noreferrer">设置 / 修复本地桥 →</a>
-<div id="setup-help" class="notice" hidden><strong>先安装或修复本地桥</strong><p>点击上方"设置 / 修复本地桥"，自动获取当前浏览器与扩展 ID 对应的命令。运行后点击"刷新连接"。API 模式无需此步骤。</p></div>
+<label for="provider">浣跨敤鍝釜 CLI</label><select id="provider"><option value="codex">Codex CLI</option><option value="claude">Claude Code</option><option value="gemini">Gemini CLI</option><option value="qwen">Qwen Code 路 閫氫箟鍗冮棶</option><option value="kimi">Kimi CLI 路 鏈堜箣鏆楅潰</option></select>
+<p id="provider-detail" class="muted">浣跨敤 CLI 鐜版湁鐧诲綍鍜岄厤缃紝鏃犻渶鍦ㄦ彃浠跺～鍐?API Key銆傚浗浜фā鍨嬩篃鍙€氳繃宸查厤缃吋瀹规湇鍔＄殑 Claude Code / Codex 浣跨敤銆?/p><p id="config-detail" class="caption"></p>
+<a class="bridge-setup-link" href="native-setup.html" target="_blank" rel="noopener noreferrer">璁剧疆 / 淇鏈湴妗?鈫?/a>
+<div id="setup-help" class="notice" hidden><strong>鍏堝畨瑁呮垨淇鏈湴妗?/strong><p>鐐瑰嚮涓婃柟"璁剧疆 / 淇鏈湴妗?锛岃嚜鍔ㄨ幏鍙栧綋鍓嶆祻瑙堝櫒涓庢墿灞?ID 瀵瑰簲鐨勫懡浠ゃ€傝繍琛屽悗鐐瑰嚮"鍒锋柊杩炴帴"銆侫PI 妯″紡鏃犻渶姝ゆ楠ゃ€?/p></div>
 </div>
 <div id="api-settings" class="connection-fields" hidden>
-<p class="muted">支持厂商官方 API 和中转站的 OpenAI 兼容接口。配置仅存当前浏览器，不做云端同步；求解时题目仍会发送到所选服务商，请确认可信并获得页面使用许可。</p>
-<div class="field"><label for="api-provider">服务商预设</label><select id="api-provider" aria-describedby="api-provider-hint"></select><p id="api-provider-hint" class="caption"></p><a id="api-provider-docs" class="caption" target="_blank" rel="noopener noreferrer" hidden>查看官方接入说明 ↗</a></div>
-<div class="field"><label for="api-url">调用地址 <span class="required">必填</span></label><input id="api-url" type="url" placeholder="https://api.example.com/v1" autocomplete="url" spellcheck="false" aria-describedby="api-url-hint api-url-error"><p id="api-url-hint" class="caption">支持基础地址或完整 /chat/completions、/responses 地址。公网须 HTTPS；HTTP 仅限本机。</p><p id="api-url-error" class="field-error" hidden></p></div>
-<div class="field"><label for="api-key">API Key <span class="required">必填</span></label><div class="secret-field"><input id="api-key" type="password" placeholder="请输入 API Key" autocomplete="new-password" spellcheck="false" aria-describedby="api-key-hint api-key-error"><button id="show-api-key" class="quiet" type="button" aria-pressed="false" aria-controls="api-key">显示</button></div><p id="api-key-hint" class="caption">默认仅保存在本次浏览器会话。密钥不回显、不写入日志，也不传给题目网页。</p><p id="api-key-error" class="field-error" hidden></p><button id="clear-api-key" class="quiet" type="button">清除已保存密钥</button></div>
-<label class="checkbox"><input id="remember-api-key" type="checkbox"><span>口令加密保存到本机<small>AES-GCM 加密；重启浏览器后需解锁。不保存口令，忘记后只能重新填写 Key。</small></span></label>
+<p class="muted">鏀寔鍘傚晢瀹樻柟 API 鍜屼腑杞珯鐨?OpenAI 鍏煎鎺ュ彛銆傞厤缃粎瀛樺綋鍓嶆祻瑙堝櫒锛屼笉鍋氫簯绔悓姝ワ紱姹傝В鏃堕鐩粛浼氬彂閫佸埌鎵€閫夋湇鍔″晢锛岃纭鍙俊骞惰幏寰楅〉闈娇鐢ㄨ鍙€?/p>
+<div class="field"><label for="api-provider">鏈嶅姟鍟嗛璁?/label><select id="api-provider" aria-describedby="api-provider-hint"></select><p id="api-provider-hint" class="caption"></p><a id="api-provider-docs" class="caption" target="_blank" rel="noopener noreferrer" hidden>鏌ョ湅瀹樻柟鎺ュ叆璇存槑 鈫?/a></div>
+<div class="field"><label for="api-url">璋冪敤鍦板潃 <span class="required">蹇呭～</span></label><input id="api-url" type="url" placeholder="https://api.example.com/v1" autocomplete="url" spellcheck="false" aria-describedby="api-url-hint api-url-error"><p id="api-url-hint" class="caption">鏀寔鍩虹鍦板潃鎴栧畬鏁?/chat/completions銆?responses 鍦板潃銆傚叕缃戦』 HTTPS锛汬TTP 浠呴檺鏈満銆?/p><p id="api-url-error" class="field-error" hidden></p></div>
+<div class="field"><label for="api-key">API Key <span class="required">蹇呭～</span></label><div class="secret-field"><input id="api-key" type="password" placeholder="璇疯緭鍏?API Key" autocomplete="new-password" spellcheck="false" aria-describedby="api-key-hint api-key-error"><button id="show-api-key" class="quiet" type="button" aria-pressed="false" aria-controls="api-key">鏄剧ず</button></div><p id="api-key-hint" class="caption">榛樿浠呬繚瀛樺湪鏈娴忚鍣ㄤ細璇濄€傚瘑閽ヤ笉鍥炴樉銆佷笉鍐欏叆鏃ュ織锛屼篃涓嶄紶缁欓鐩綉椤点€?/p><p id="api-key-error" class="field-error" hidden></p><button id="clear-api-key" class="quiet" type="button">娓呴櫎宸蹭繚瀛樺瘑閽?/button></div>
+<label class="checkbox"><input id="remember-api-key" type="checkbox"><span>鍙ｄ护鍔犲瘑淇濆瓨鍒版湰鏈?small>AES-GCM 鍔犲瘑锛涢噸鍚祻瑙堝櫒鍚庨渶瑙ｉ攣銆備笉淇濆瓨鍙ｄ护锛屽繕璁板悗鍙兘閲嶆柊濉啓 Key銆?/small></span></label>
 <p id="api-vault-state" class="caption" role="status"></p>
 <div id="api-vault" class="vault-fields" hidden>
-<div class="field"><label for="api-password" id="api-password-label">加密口令</label><input id="api-password" type="password" autocomplete="off" placeholder="请输入加密口令" aria-describedby="api-password-hint api-password-error"><p id="api-password-hint" class="caption">12～256 个字符，不自动去除空格。请使用独立口令；无法找回。已解锁且不更换密钥时可留空。</p><p id="api-password-error" class="field-error" hidden></p></div>
-<div id="api-password-confirm-field" class="field"><label for="api-password-confirm">确认加密口令</label><input id="api-password-confirm" type="password" autocomplete="off" placeholder="请再次输入加密口令" aria-describedby="api-password-confirm-error"><p id="api-password-confirm-error" class="field-error" hidden></p></div>
-<div class="button-row"><button id="unlock-api-key" class="secondary" type="button" hidden>解锁密钥</button><button id="lock-api-key" class="quiet" type="button" hidden>立即锁定</button></div>
+<div class="field"><label for="api-password" id="api-password-label">鍔犲瘑鍙ｄ护</label><input id="api-password" type="password" autocomplete="off" placeholder="璇疯緭鍏ュ姞瀵嗗彛浠? aria-describedby="api-password-hint api-password-error"><p id="api-password-hint" class="caption">12锝?56 涓瓧绗︼紝涓嶈嚜鍔ㄥ幓闄ょ┖鏍笺€傝浣跨敤鐙珛鍙ｄ护锛涙棤娉曟壘鍥炪€傚凡瑙ｉ攣涓斾笉鏇存崲瀵嗛挜鏃跺彲鐣欑┖銆?/p><p id="api-password-error" class="field-error" hidden></p></div>
+<div id="api-password-confirm-field" class="field"><label for="api-password-confirm">纭鍔犲瘑鍙ｄ护</label><input id="api-password-confirm" type="password" autocomplete="off" placeholder="璇峰啀娆¤緭鍏ュ姞瀵嗗彛浠? aria-describedby="api-password-confirm-error"><p id="api-password-confirm-error" class="field-error" hidden></p></div>
+<div class="button-row"><button id="unlock-api-key" class="secondary" type="button" hidden>瑙ｉ攣瀵嗛挜</button><button id="lock-api-key" class="quiet" type="button" hidden>绔嬪嵆閿佸畾</button></div>
 </div>
-<div class="field"><label for="api-model">模型 <span class="required">必填</span></label><input id="api-model" type="text" list="api-models" placeholder="请输入模型名称或获取后选择" autocomplete="off" spellcheck="false" aria-describedby="api-model-hint api-model-error"><datalist id="api-models"></datalist><p id="api-model-hint" class="caption">可直接手填完整模型 ID（豆包可填接入点 ID）；部分厂商/套餐不提供模型列表。获取列表不代表模型可调用。</p><p id="api-model-error" class="field-error" hidden></p></div>
-<details class="api-advanced"><summary>高级连接设置</summary><div class="field"><label for="api-protocol">接口协议</label><select id="api-protocol" aria-describedby="api-protocol-error"><option value="auto">自动 · 根据地址识别，默认 Chat Completions</option><option value="chat">Chat Completions</option><option value="responses">Responses</option></select><p id="api-protocol-error" class="field-error" hidden></p></div><div class="field"><label for="api-timeout">请求超时 <span class="unit">秒</span></label><input id="api-timeout" type="number" min="10" max="600" step="1" value="180" aria-describedby="api-timeout-hint api-timeout-error"><p id="api-timeout-hint" class="caption">默认 180 秒，可配置 10～600 秒；获取模型最多等待 30 秒。</p><p id="api-timeout-error" class="field-error" hidden></p></div><p class="caption">首版不支持原生 Anthropic / Gemini 协议；经中转站转换为 OpenAI 兼容接口后可用。</p></details>
-<div class="endpoint-preview"><span class="caption">最终请求地址</span><code id="api-endpoint">填写调用地址后显示</code></div>
-<div class="button-row"><button id="api-fetch-models" class="secondary" type="button">获取模型</button><button id="api-test" class="secondary" type="button">测试连接</button><button id="api-cancel" class="quiet" type="button" hidden>取消</button></div>
-<p class="caption">连接测试只发送固定测试题，不读取当前网页；会产生少量用量。失败、超时或取消后不自动重试。</p><p id="api-status" class="caption" role="status" aria-live="polite">填写并保存后即可使用。</p>
+<div class="field"><label for="api-model">妯″瀷 <span class="required">蹇呭～</span></label><input id="api-model" type="text" list="api-models" placeholder="璇疯緭鍏ユā鍨嬪悕绉版垨鑾峰彇鍚庨€夋嫨" autocomplete="off" spellcheck="false" aria-describedby="api-model-hint api-model-error"><datalist id="api-models"></datalist><p id="api-model-hint" class="caption">鍙洿鎺ユ墜濉畬鏁存ā鍨?ID锛堣眴鍖呭彲濉帴鍏ョ偣 ID锛夛紱閮ㄥ垎鍘傚晢/濂楅涓嶆彁渚涙ā鍨嬪垪琛ㄣ€傝幏鍙栧垪琛ㄤ笉浠ｈ〃妯″瀷鍙皟鐢ㄣ€?/p><p id="api-model-error" class="field-error" hidden></p></div>
+<details class="api-advanced"><summary>楂樼骇杩炴帴璁剧疆</summary><div class="field"><label for="api-protocol">鎺ュ彛鍗忚</label><select id="api-protocol" aria-describedby="api-protocol-error"><option value="auto">鑷姩 路 鏍规嵁鍦板潃璇嗗埆锛岄粯璁?Chat Completions</option><option value="chat">Chat Completions</option><option value="responses">Responses</option></select><p id="api-protocol-error" class="field-error" hidden></p></div><div class="field"><label for="api-timeout">璇锋眰瓒呮椂 <span class="unit">绉?/span></label><input id="api-timeout" type="number" min="10" max="600" step="1" value="180" aria-describedby="api-timeout-hint api-timeout-error"><p id="api-timeout-hint" class="caption">榛樿 180 绉掞紝鍙厤缃?10锝?00 绉掞紱鑾峰彇妯″瀷鏈€澶氱瓑寰?30 绉掋€?/p><p id="api-timeout-error" class="field-error" hidden></p></div><p class="caption">棣栫増涓嶆敮鎸佸師鐢?Anthropic / Gemini 鍗忚锛涚粡涓浆绔欒浆鎹负 OpenAI 鍏煎鎺ュ彛鍚庡彲鐢ㄣ€?/p></details>
+<div class="endpoint-preview"><span class="caption">鏈€缁堣姹傚湴鍧€</span><code id="api-endpoint">濉啓璋冪敤鍦板潃鍚庢樉绀?/code></div>
+<div class="button-row"><button id="api-fetch-models" class="secondary" type="button">鑾峰彇妯″瀷</button><button id="api-test" class="secondary" type="button">娴嬭瘯杩炴帴</button><button id="api-cancel" class="quiet" type="button" hidden>鍙栨秷</button></div>
+<p class="caption">杩炴帴娴嬭瘯鍙彂閫佸浐瀹氭祴璇曢锛屼笉璇诲彇褰撳墠缃戦〉锛涗細浜х敓灏戦噺鐢ㄩ噺銆傚け璐ャ€佽秴鏃舵垨鍙栨秷鍚庝笉鑷姩閲嶈瘯銆?/p><p id="api-status" class="caption" role="status" aria-live="polite">濉啓骞朵繚瀛樺悗鍗冲彲浣跨敤銆?/p>
 </div>
 </section>
 </div><div id="settings-practice" data-settings-panel="practice" role="tabpanel" aria-labelledby="setting-practice" hidden>
 <section class="section" aria-labelledby="batch-title">
-<h2 id="batch-title">连续作答</h2>
-<div class="inline-field"><label for="count">每批题数 <span class="caption">1～200 题</span></label><input id="count" type="number" min="1" max="200" step="1" value="100" required aria-describedby="count-hint"></div><p id="count-hint" class="caption">默认 100 题。普通题自动寻找换题入口；编程题等待你提交并手动换题，再开始下一批。</p>
-<label class="checkbox"><input id="background-run" type="checkbox" checked><span>切换标签后继续作答<small>继续操作启动任务时的练习页</small></span></label>
-<label class="checkbox"><input id="run-after-fill" type="checkbox"><span>编程题填写后执行页面样例<small>失败时将本次日志交给 AI，最多自动修正 2 次；仅执行样例，提交仍由你操作</small></span></label>
+<h2 id="batch-title">杩炵画浣滅瓟</h2>
+<div class="inline-field"><label for="count">姣忔壒棰樻暟 <span class="caption">1锝?00 棰?/span></label><input id="count" type="number" min="1" max="200" step="1" value="100" required aria-describedby="count-hint"></div><p id="count-hint" class="caption">榛樿 100 棰樸€傛櫘閫氶鑷姩瀵绘壘鎹㈤鍏ュ彛锛涚紪绋嬮绛夊緟浣犳彁浜ゅ苟鎵嬪姩鎹㈤锛屽啀寮€濮嬩笅涓€鎵广€?/p>
+<label class="checkbox"><input id="background-run" type="checkbox" checked><span>鍒囨崲鏍囩鍚庣户缁綔绛?small>缁х画鎿嶄綔鍚姩浠诲姟鏃剁殑缁冧範椤?/small></span></label>
+<label class="checkbox"><input id="run-after-fill" type="checkbox"><span>缂栫▼棰樺～鍐欏悗鎵ц椤甸潰鏍蜂緥<small>澶辫触鏃跺皢鏈鏃ュ織浜ょ粰 AI锛屾渶澶氳嚜鍔ㄤ慨姝?2 娆★紱浠呮墽琛屾牱渚嬶紝鎻愪氦浠嶇敱浣犳搷浣?/small></span></label>
 </section>
 <section class="section" aria-labelledby="pacing-title">
-<div class="section-heading"><h2 id="pacing-title">操作节奏</h2><button id="reset-settings" class="quiet" type="button">恢复默认节奏</button></div>
-<div class="field"><label for="answer-delay">答案返回后等待 <span class="unit">ms</span></label><input id="answer-delay" data-pacing="answerDelayMs" type="number" required aria-describedby="answer-delay-hint"><p class="caption" id="answer-delay-hint"></p></div>
-<div class="field"><label for="action-interval">自动操作间隔 <span class="unit">ms</span></label><input id="action-interval" data-pacing="actionIntervalMs" type="number" required aria-describedby="action-interval-hint"><p class="caption" id="action-interval-hint"></p></div>
-<label class="checkbox"><input id="typewriter" type="checkbox"><span>文本和代码逐字输入</span></label>
-<div class="field"><label for="typing-interval">每字符输入间隔 <span class="unit">ms</span></label><input id="typing-interval" data-pacing="typingIntervalMs" type="number" required aria-describedby="typing-interval-hint"><p class="caption" id="typing-interval-hint"></p></div>
-<p class="caption">选项、字段、样例和换题共用操作间隔。暂停和停止立即响应。</p>
+<div class="section-heading"><h2 id="pacing-title">鎿嶄綔鑺傚</h2><button id="reset-settings" class="quiet" type="button">鎭㈠榛樿鑺傚</button></div>
+<div class="field"><label for="answer-delay">绛旀杩斿洖鍚庣瓑寰?<span class="unit">ms</span></label><input id="answer-delay" data-pacing="answerDelayMs" type="number" required aria-describedby="answer-delay-hint"><p class="caption" id="answer-delay-hint"></p></div>
+<div class="field"><label for="action-interval">鑷姩鎿嶄綔闂撮殧 <span class="unit">ms</span></label><input id="action-interval" data-pacing="actionIntervalMs" type="number" required aria-describedby="action-interval-hint"><p class="caption" id="action-interval-hint"></p></div>
+<label class="checkbox"><input id="typewriter" type="checkbox"><span>鏂囨湰鍜屼唬鐮侀€愬瓧杈撳叆</span></label>
+<div class="field"><label for="typing-interval">姣忓瓧绗﹁緭鍏ラ棿闅?<span class="unit">ms</span></label><input id="typing-interval" data-pacing="typingIntervalMs" type="number" required aria-describedby="typing-interval-hint"><p class="caption" id="typing-interval-hint"></p></div>
+<p class="caption">閫夐」銆佸瓧娈点€佹牱渚嬪拰鎹㈤鍏辩敤鎿嶄綔闂撮殧銆傛殏鍋滃拰鍋滄绔嬪嵆鍝嶅簲銆?/p>
 </section>
 </div><div id="settings-general" data-settings-panel="general" role="tabpanel" aria-labelledby="setting-general" hidden>
 <section class="section" aria-labelledby="appearance-title">
-<h2 id="appearance-title">页内组件</h2>
-<label class="checkbox"><input id="auto-controls" type="checkbox" checked><span>打开支持的课程或练习页时自动显示页内组件<small>默认开启；只在已授权的站点注入，不必先打开侧栏</small></span></label>
-<div class="appearance-preview" aria-hidden="true"><div id="opacity-preview"><img src="icons/icon-32.png" alt=""></div><div><strong>轻触即用</strong><p>悬浮展开 · 离开收起 · 拖动移动</p></div></div>
-<div class="range-label"><label for="controls-opacity">显示不透明度</label><output id="opacity-value" for="controls-opacity">90%</output></div><input id="controls-opacity" type="range" aria-describedby="opacity-hint"><p id="opacity-hint" class="caption"></p>
-<button id="reset-position" class="quiet" type="button">将组件移回右下角</button><p id="position-status" class="caption" role="status"></p>
-<p class="caption">拖动图标或展开后的标题栏可移动位置。关闭开关会立即移除已注入的组件。</p>
+<h2 id="appearance-title">椤靛唴缁勪欢</h2>
+<label class="checkbox"><input id="auto-controls" type="checkbox" checked><span>鎵撳紑鏀寔鐨勮绋嬫垨缁冧範椤垫椂鑷姩鏄剧ず椤靛唴缁勪欢<small>榛樿寮€鍚紱鍙湪宸叉巿鏉冪殑绔欑偣娉ㄥ叆锛屼笉蹇呭厛鎵撳紑渚ф爮</small></span></label>
+<div class="appearance-preview" aria-hidden="true"><div id="opacity-preview"><img src="icons/icon-32.png" alt=""></div><div><strong>杞昏Е鍗崇敤</strong><p>鎮诞灞曞紑 路 绂诲紑鏀惰捣 路 鎷栧姩绉诲姩</p></div></div>
+<div class="range-label"><label for="controls-opacity">鏄剧ず涓嶉€忔槑搴?/label><output id="opacity-value" for="controls-opacity">90%</output></div><input id="controls-opacity" type="range" aria-describedby="opacity-hint"><p id="opacity-hint" class="caption"></p>
+<button id="reset-position" class="quiet" type="button">灏嗙粍浠剁Щ鍥炲彸涓嬭</button><p id="position-status" class="caption" role="status"></p>
+<p class="caption">鎷栧姩鍥炬爣鎴栧睍寮€鍚庣殑鏍囬鏍忓彲绉诲姩浣嶇疆銆傚叧闂紑鍏充細绔嬪嵆绉婚櫎宸叉敞鍏ョ殑缁勪欢銆?/p>
 </section>
 <section class="section" aria-labelledby="about-title">
-<h2 id="about-title">帮助与隐私</h2>
-<div class="resource-links"><a href="help.html" target="_blank" rel="noopener noreferrer">操作手册</a><a href="help.html#privacy" target="_blank" rel="noopener noreferrer">隐私说明</a></div>
-<button id="revoke-data-use" class="quiet" type="button">撤回 AI 数据使用同意</button>
-<p class="caption">答题鸭与浏览器厂商、内容平台和模型服务商无隶属关系。不自动提交题目、交卷或绕过平台限制，请遵守网站规则和考试纪律。</p>
+<h2 id="about-title">甯姪涓庨殣绉?/h2>
+<div class="resource-links"><a href="help.html" target="_blank" rel="noopener noreferrer">鎿嶄綔鎵嬪唽</a><a href="help.html#privacy" target="_blank" rel="noopener noreferrer">闅愮璇存槑</a></div>
+<button id="revoke-data-use" class="quiet" type="button">鎾ゅ洖 AI 鏁版嵁浣跨敤鍚屾剰</button>
+<p class="caption">绛旈楦笌娴忚鍣ㄥ巶鍟嗐€佸唴瀹瑰钩鍙板拰妯″瀷鏈嶅姟鍟嗘棤闅跺睘鍏崇郴銆備笉鑷姩鎻愪氦棰樼洰銆佷氦鍗锋垨缁曡繃骞冲彴闄愬埗锛岃閬靛畧缃戠珯瑙勫垯鍜岃€冭瘯绾緥銆?/p>
 </section>
 </div></div></div>
-<div id="settings-footer" class="settings-footer"><p id="settings-status" class="caption" role="status">任务配置在下一次任务生效。</p><button id="save-settings" class="primary wide" type="button">保存设置</button></div>
+<div id="settings-footer" class="settings-footer"><p id="settings-status" class="caption" role="status">浠诲姟閰嶇疆鍦ㄤ笅涓€娆′换鍔＄敓鏁堛€?/p><button id="save-settings" class="primary wide" type="button">淇濆瓨璁剧疆</button></div>
 </div>
 </main>
-<footer class="app-footer"><span>答题鸭 QuizDuck · 让学习更简单，让知识更有趣</span><div><a href="help.html" target="_blank" rel="noopener noreferrer">手册</a></div></footer>
+<footer class="app-footer"><span>绛旈楦?QuizDuck 路 璁╁涔犳洿绠€鍗曪紝璁╃煡璇嗘洿鏈夎叮</span><div><a href="help.html" target="_blank" rel="noopener noreferrer">鎵嬪唽</a></div></footer>
 <script src="panel.js" type="module"></script>
-</body></html>
+<script type="module" src="panel-c1.js"></script></body></html>
+
