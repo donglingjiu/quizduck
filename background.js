@@ -1471,8 +1471,8 @@ const kbParseBankHtml = (html) => {
   const normA = (a) => { const s0 = String(a || '').trim(); if (/^(正确|对|√)/.test(s0) && s0.length <= 2) return '正确'; if (/^(错误|错|×)/.test(s0) && s0.length <= 2) return '错误'; return s0.replace(/[,，、\s]/g, '').slice(0, 6); };
   const numbered = lines.filter((l) => /^\d{1,3}\s*[\.、．]\s*\[?\s*(单选题|多选题|判断题)/.test(l)).length;
   if (numbered >= 2) {
-    let q = '', ans = '', ansPv = 0, started = false;
-    const flush = () => { q = q.replace(/\s+/g, ' ').trim(); if (q.length >= 8 && ans) out.push({ q: q.slice(0, 200), a: ans, pv: ansPv, d: String(globalThis.__kbExamDir || '') }); q = ''; ans = ''; ansPv = 0; };
+    let q = '', ans = '', ansPv = 0, started = false, opts = {};
+    const flush = () => { q = q.replace(/\s+/g, ' ').trim(); if (q.length >= 8 && ans) out.push({ q: q.slice(0, 200), a: ans, pv: ansPv, opts: (opts && Object.keys(opts).length) ? opts : undefined, d: String(globalThis.__kbExamDir || '') }); q = ''; ans = ''; ansPv = 0; opts = {}; };
     for (const ln of lines) {
       if (/^\d{1,3}\s*[\.、．]\s*\[?\s*(单选题|多选题|判断题)/.test(ln)) { if (started) flush(); started = true; continue; }
       if (!started) continue;
@@ -1480,7 +1480,7 @@ const kbParseBankHtml = (html) => {
       if (/^(答案解析|解析)\s*[:：]/.test(ln)) continue;
       const m = ln.match(/^(正确答案|标准答案|参考答案|答案)\s*[:：为]?\s*([A-F]{1,6}(?:\s*[,，、]\s*[A-F]{1,6})*|正确|错误|对|错|√|×)/);
       if (m) { if (!ans) { ans = normA(m[2]); ansPv = /^(正确答案|标准答案|参考答案)$/.test(m[1]) ? 1 : 0; } flush(); continue; }
-      if (/^[A-F]\s*[\.、:：]/.test(ln)) { q += ' ' + ln; continue; }
+      if (/^[A-F]\s*[\.、:：]/.test(ln)) { const _om94 = ln.match(/^([A-F])\s*[\.、:：]\s*(.*)$/); if (_om94 && String(_om94[2] || '').trim()) { opts[_om94[1]] = String(_om94[2]).replace(/\s+/g, ' ').trim().slice(0, 120); } else { q += ' ' + ln; } continue; }
       q += (q ? ' ' : '') + ln;
     }
     flush();
@@ -1826,7 +1826,7 @@ try { const _caD = ((await chrome.storage.local.get('kbAnswerCache')).kbAnswerCa
     if (!entries.length) { try { traceKb('bank', '🏦 解析 0 条；内容样例: ' + String(text).slice(0, 300).replace(/\s+/g, '｜')); } catch (eP) {} return { error: '内容已抓到（' + text.length + ' 字）但未解析出题目——请把 trace 里「内容样例」发回来调解析器' }; }
     const st = ((await chrome.storage.local.get('kbBankStore')).kbBankStore) || {};
     let add = 0;
-    entries.forEach((en) => { const k = String(en.q).replace(/\s+/g, '').slice(0, 60); if (k && en.a && !st[k]) { st[k] = { q: String(en.q).slice(0, 200), a: en.a, src: String(msg.url || '').slice(0, 120), at: Date.now() }; add++; } });; try { let _vN83 = 0, _ovN83 = 0, _cfN83 = 0; (entries || []).forEach(function (en83) { const k83 = String(en83 && en83.q || '').replace(/\s+/g, '').slice(0, 60); if (!k83 || !st[k83] || !en83.a) return; if ((en83.pv || 0) < 1) return; if ((st[k83].v || 0) >= 1) return; const _oA83 = String(st[k83].a || ''); if (_oA83 && _oA83 !== String(en83.a)) { st[k83].a = en83.a; _ovN83++; try { traceKb('bank', '🏦 凭证覆盖: 「' + String(en83.q).slice(0, 24) + '…」旧答[' + _oA83 + ']→新答[' + en83.a + ']（正确答案标签）'); } catch (_t83) {} } else { _cfN83++; } st[k83].v = 1; st[k83].at = Date.now(); _vN83++; }); if (_vN83) { try { traceKb('bank', '🏦 导入凭证: 新标记v1 ' + _vN83 + ' 条（覆盖旧错答 ' + _ovN83 + ' · 确认/新证 ' + _cfN83 + '）→ 直答对这批条目激活'); } catch (_t83b) {} } } catch (_vE83) {}
+    entries.forEach((en) => { const k = String(en.q).replace(/\s+/g, '').slice(0, 60); if (k && en.a && (() => { try { const _s94 = String(en.q || '').replace(/\s+/g, ' ').split(/\s*[A-F]\s*[\.、:：]/)[0].replace(/\s+/g, '').slice(0, 30); if (!_s94 || _s94.length < 8) return false; for (const _ek94 of Object.keys(st)) { const _es94 = String((st[_ek94] || {}).q || '').replace(/\s+/g, ' ').split(/\s*[A-F]\s*[\.、:：]/)[0].replace(/\s+/g, '').slice(0, 30); if (_es94 === _s94) { if ((en.pv || 0) >= 1 || !(st[_ek94].v >= 1)) { st[_ek94].a = en.a; } if (en.opts && typeof en.opts === 'object' && Object.keys(en.opts).length) { st[_ek94].opts = en.opts; } st[_ek94].at = Date.now(); if ((en.pv || 0) >= 1 && !(st[_ek94].v >= 1)) { st[_ek94].v = 1; try { traceKb('bank', '🏦 题干匹配就地更新（同题换序不新增）: 「' + String(en.q).slice(0, 20) + '…」→[' + en.a + ']·v1'); } catch (_t94a) {} } return true; } } return false; } catch (_mE94) { return false; } })()) { } else if (k && en.a && !st[k]) { st[k] = { q: String(en.q).slice(0, 200), a: en.a, opts: (en.opts && typeof en.opts === 'object' && Object.keys(en.opts).length) ? en.opts : undefined, src: String(msg.url || '').slice(0, 120), at: Date.now() }; add++; } });; try { let _vN83 = 0, _ovN83 = 0, _cfN83 = 0; (entries || []).forEach(function (en83) { const k83 = String(en83 && en83.q || '').replace(/\s+/g, '').slice(0, 60); if (!k83 || !st[k83] || !en83.a) return; if ((en83.pv || 0) < 1) return; if ((st[k83].v || 0) >= 1) return; const _oA83 = String(st[k83].a || ''); if (_oA83 && _oA83 !== String(en83.a)) { st[k83].a = en83.a; _ovN83++; try { traceKb('bank', '🏦 凭证覆盖: 「' + String(en83.q).slice(0, 24) + '…」旧答[' + _oA83 + ']→新答[' + en83.a + ']（正确答案标签）'); } catch (_t83) {} } else { _cfN83++; } st[k83].v = 1; st[k83].at = Date.now(); _vN83++; }); if (_vN83) { try { traceKb('bank', '🏦 导入凭证: 新标记v1 ' + _vN83 + ' 条（覆盖旧错答 ' + _ovN83 + ' · 确认/新证 ' + _cfN83 + '）→ 直答对这批条目激活'); } catch (_t83b) {} } } catch (_vE83) {}
 try { let _pvN75 = 0; entries.forEach((en75) => { const k75 = String(en75.q || '').replace(/\s+/g, '').slice(0, 60); if (k75 && en75.a && st[k75] && (st[k75].v || 0) < 1 && (en75.pv || 0) >= 1) { st[k75].a = en75.a; st[k75].v = 1; st[k75].at = Date.now(); _pvN75++; } }); if (_pvN75) try { traceKb('bank', '🏦 导入凭证: ' + _pvN75 + ' 条标记v1（来源=正确答案/标准答案字段 → 可直答）'); } catch (_t75) {} } catch (_uE75) {}
     const ks = Object.keys(st);
     if (ks.length > 3000) ks.sort((a, b) => (st[a].at || 0) - (st[b].at || 0)).slice(0, ks.length - 3000).forEach((k) => delete st[k]);
@@ -2184,7 +2184,7 @@ try { (async function __kbDedupe89() {
     const _p30 = (q) => String(q || '').replace(/\s+/g, '').slice(0, 30);
     const _optSig = (e) => { try { return JSON.stringify(e.opts || {}); } catch (eD89) { return ''; } };
     const _grp = {};
-    _keysD89.forEach((kD89) => { const eD89 = _stD89[kD89]; if (!eD89 || !eD89.q) return; const sig89 = _p30(eD89.q) + '|' + _optSig(eD89); (_grp[sig89] = _grp[sig89] || []).push(kD89); });
+    _keysD89.forEach((kD89) => { const eD89 = _stD89[kD89]; if (!eD89 || !eD89.q) return; const sig89 = String(eD89.q || '').replace(/\s+/g, ' ').split(/\s*[A-F]\s*[\.、:：]/)[0].replace(/\s+/g, '').slice(0, 30) + '|v2'; (_grp[sig89] = _grp[sig89] || []).push(kD89); });
     let _merged89 = 0;
     Object.keys(_grp).forEach(function (sig89) {
       const arr89 = _grp[sig89]; if (arr89.length < 2) return;
