@@ -84,7 +84,7 @@ async function onSolve() {
   refs.fillStatus.textContent = '求解中…（题库扫描 → 凭证映射 → 模型兜底）';
   try {
     const r = await rpc('solve', { question: latestQuestion, direction: await getDir() }); if (r) r.qid = (latestQuestion && latestQuestion.questionId) || null;
-    if (r && r.question && r.question.questionId && latestQuestion && latestQuestion.questionId && r.question.questionId !== latestQuestion.questionId) { lastResult = null; refs.fillStatus.textContent = '✗ 页面题目已变化——求解结果已丢弃，请重新求解'; traceC1('panel', '✗ 结果丢弃: 返回qid≠面板qid（时序竞争·P5）'); } else { lastResult = r; renderResult(r); }
+    if (r && r.question && r.question.questionId && latestQuestion && latestQuestion.questionId && r.question.questionId !== latestQuestion.questionId) { lastResult = null; refs.fillStatus.textContent = '✗ 页面题目已变化——求解结果已丢弃，请重新求解'; traceC1('panel', '✗ 结果丢弃: 返回qid≠面板qid（时序竞争·P5）'); } else { const rq = r && r.question; traceC1('panel', 'P5探针: r.question=' + String(!!rq) + (rq && rq.questionId ? '·rqid尾=' + String(rq.questionId).slice(-8) + '·匹配面板=' + String(rq.questionId === (latestQuestion && latestQuestion.questionId)) : '·无question字段→P5惰性·L354兜底')); lastResult = r; renderResult(r); }
   } catch (e) {
     refs.fillStatus.textContent = '✗ ' + String(e.message || e);
     traceC1('panel', '✗ solve: ' + String(e.message || e).slice(0, 100));
