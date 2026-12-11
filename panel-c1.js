@@ -51,7 +51,7 @@ chrome.runtime.onMessage.addListener(function (msg, sender) {
   if (sender && sender.id && sender.id !== chrome.runtime.id) return;
   if (msg && msg.type === 'state' && msg.state && msg.state.question) {
     const q = msg.state.question;
-    if (qOpts(q).length || qStem(q)) { latestQuestion = q; renderQuestion(); }
+    if (qOpts(q).length || qStem(q)) { latestQuestion = q; renderQuestion(); if (lastResult && lastResult.qid && q.questionId && q.questionId !== lastResult.qid) refs.fillStatus.textContent = '⚠ 已切到新题（' + q.questionId + '），上次结果属于 ' + lastResult.qid + '，请重新求解'; }
   }
 });
 
@@ -83,7 +83,7 @@ async function onSolve() {
   busy.solve = true; refs.sync();
   refs.fillStatus.textContent = '求解中…（题库扫描 → 凭证映射 → 模型兜底）';
   try {
-    const r = await rpc('solve', { question: latestQuestion, direction: await getDir() });
+    const r = await rpc('solve', { question: latestQuestion, direction: await getDir() }); if (r) r.qid = (latestQuestion && latestQuestion.questionId) || null;
     lastResult = r; renderResult(r);
   } catch (e) {
     refs.fillStatus.textContent = '✗ ' + String(e.message || e);
@@ -94,6 +94,7 @@ async function onSolve() {
 
 async function onFill() {
   if (!lastResult || !lastResult.choiceIds || !lastResult.choiceIds.length) return;
+  if (lastResult.qid && latestQuestion && latestQuestion.questionId !== lastResult.qid) { refs.fillStatus.textContent = '⚠ 上次求解属于另一题（' + lastResult.qid + '）——填入已拦截，请重新求解'; traceC1('panel', '⚠ fill拦截 qid=' + lastResult.qid + '→当前' + latestQuestion.questionId); return; }
   busy.fill = true; refs.sync();
   refs.fillStatus.textContent = '填入中…（page.js 五道护栏生效中）';
   try {
@@ -145,7 +146,7 @@ async function onGradeRead() {
     refs.gradeOut.textContent = '✗ ' + String(e.message || e);
     traceC1('panel', '✗ grades: ' + String(e.message || e).slice(0, 100));
   }
-  busy.solve = false; refs.sync();
+  busy.solve = false; refs.sync(); refreshTrace();
 }
 async function onGradeRun() {
   const text = refs.gradeText.value.trim();
@@ -202,7 +203,7 @@ function wireMirror() {
   refs.sync = function () {
     const gate = zj ? Boolean(zj.disabled) : false;
     if (refs.solveBtn) refs.solveBtn.disabled = gate || busy.solve || !latestQuestion;
-    if (refs.fillBtn) refs.fillBtn.disabled = gate || busy.fill || !(lastResult && lastResult.choiceIds && lastResult.choiceIds.length);
+    if (refs.fillBtn) refs.fillBtn.disabled = gate || busy.fill || !(lastResult && lastResult.choiceIds && lastResult.choiceIds.length) || !!(lastResult && lastResult.qid && latestQuestion && latestQuestion.questionId !== lastResult.qid);
     refs.solveBtn.style.opacity = refs.solveBtn.disabled ? '0.55' : '1';
     refs.fillBtn.style.opacity = refs.fillBtn.disabled ? '0.55' : '1';
   };
