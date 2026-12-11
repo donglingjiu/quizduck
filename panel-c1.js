@@ -238,7 +238,7 @@ function buildPracticeCard() {
   refs.gradeText.rows = 5; refs.gradeText.style.width = '100%';
   gd.appendChild(refs.gradeText);
   const grow = el('div', 'button-row');
-  refs.gradeRun = el('button', 'secondary', '粘贴文本入库'); refs.gradeRun.type = 'button';
+  refs.gradeRun = el('button', 'secondary', '成绩页文本入库'); refs.gradeRun.type = 'button';
   refs.gradeRead = el('button', 'primary', '读取成绩页'); refs.gradeRead.type = 'button';
   grow.appendChild(refs.gradeRead); grow.appendChild(refs.gradeRun); gd.appendChild(grow);
   refs.gradeOut = el('p', 'caption', ''); gd.appendChild(refs.gradeOut);
@@ -280,7 +280,7 @@ function buildBankMgmt() {
   const imp = document.createElement('input'); imp.type = 'file'; imp.accept = '.json,application/json'; imp.style.maxWidth = '220px';
   row1.appendChild(exp); row1.appendChild(impLbl); row1.appendChild(imp); box.appendChild(row1);
   const row2 = el('div', 'button-row');
-  const pasteBtn = el('button', 'secondary', '粘贴文本入库'); pasteBtn.type = 'button';
+  const pasteBtn = el('button', 'secondary', '题库JSON粘贴导入'); pasteBtn.type = 'button';
   const paste = document.createElement('input'); paste.type = 'file'; paste.accept = '.txt,.md,.json'; paste.style.maxWidth = '220px';
   row2.appendChild(pasteBtn); row2.appendChild(paste); box.appendChild(row2);
   const row3 = el('div', 'button-row');
