@@ -195,6 +195,7 @@ async function refreshTrace() {
   const d = await chrome.storage.local.get('c1Trace');
   const list = (d.c1Trace || []).slice(-40);
   refs.traceList.textContent = list.map(function (t) { return new Date(t.at).toLocaleTimeString() + ' ' + t.event + ' ' + t.msg; }).join('\n') || '（暂无日志）';
+  refs.traceList.textContent = refs.traceList.textContent.split('\n').filter(Boolean).reverse().join('\n');
 }
 
 function wireMirror() {
