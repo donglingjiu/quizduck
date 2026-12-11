@@ -411,4 +411,3 @@ function syncLicenseViews() {
 }
 licenseViewsReady = true;
 
-;import('./lib/kb/kb-panel.js').then(m => m.mountKbPanel(document.body)).catch(console.error);

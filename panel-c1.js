@@ -85,7 +85,6 @@ async function onSolve() {
   try {
     const r = await rpc('solve', { question: latestQuestion, direction: await getDir() });
     lastResult = r; renderResult(r);
-    traceC1('panel', '✅ C1求解 [' + (r.letters || '∅') + '] ' + (r.source || '') + ' ' + (r.confidence || 0) + '%' + (r.via ? ' · ' + r.via : ''));
   } catch (e) {
     refs.fillStatus.textContent = '✗ ' + String(e.message || e);
     traceC1('panel', '✗ solve: ' + String(e.message || e).slice(0, 100));
@@ -251,6 +250,7 @@ function buildPracticeCard() {
   card.appendChild(gd);
   const td = el('details'); td.appendChild(el('summary', null, 'C1 日志（最近40条）'));
   refs.traceList = el('pre', 'caption', ''); td.appendChild(refs.traceList);
+  refs.traceList.style.userSelect = 'text';
   const trow = el('div', 'button-row');
   const tRef = el('button', 'quiet', '刷新'); tRef.type = 'button';
   const tClr = el('button', 'quiet', '清空'); tClr.type = 'button';
