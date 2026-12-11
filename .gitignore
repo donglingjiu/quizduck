@@ -27,3 +27,6 @@ dump-*.js
 probe-*.js
 # C1 本地数据导出（题库内容不入库）
 c1-bank-export.json
+# C1 轮次管线脚本（本地工具不入库·与audit-*.js策略一致）
+c1-*.js
+p0-*.js
