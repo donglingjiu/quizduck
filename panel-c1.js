@@ -79,6 +79,39 @@ function renderResult(r) {
 }
 
 function clearResultArea() { refs.conf.textContent = ''; refs.answer.textContent = '（求解中——完成后显示本题结果）'; refs.expl.textContent = ''; refs.evList.textContent = ''; }
+let __c1EvTimer = null;
+async function rpcDirect(type, payload) {
+  if (type !== 'solve') return rpc(type, payload);
+  try {
+    const mod = await import('./lib/c1/solve.js');
+    const fn = mod.solveQuestion || mod.solve || mod.solveC1 || mod.default;
+    if (typeof fn !== 'function') throw new Error('引擎导出未找到: ' + Object.keys(mod).join(','));
+    console.log('[panel] 引擎直连M1·exports=' + Object.keys(mod).join(','));
+    const t0 = Date.now();
+    let __lastN = 0;
+    if (__c1EvTimer) clearInterval(__c1EvTimer);
+    __c1EvTimer = setInterval(async function () {
+      try {
+        const d = await chrome.storage.local.get('c1Trace');
+        const arr = d.c1Trace || [];
+        if (arr.length > __lastN) {
+          __lastN = arr.length;
+          const tail = arr.slice(-3).map(function (e) { return (e && (e.text || e.msg || e.line || e.message)) || JSON.stringify(e); }).join('\n');
+          if (tail && refs.expl) refs.expl.textContent = tail;
+          if (tail && refs.fillStatus) refs.fillStatus.textContent = '引擎直连求解中…（依据栏实时滚动·无180s上限）';
+        }
+      } catch (eEv) {}
+    }, 2000);
+    try {
+      const r = await fn(payload && payload.q ? payload.q : payload);
+      console.log('[panel] 引擎直连完成·' + (Date.now() - t0) + 'ms');
+      return r;
+    } finally { if (__c1EvTimer) { clearInterval(__c1EvTimer); __c1EvTimer = null; } }
+  } catch (eDirect) {
+    console.warn('[panel] 引擎直连失败·自动回退SW通道·', eDirect && eDirect.message);
+    return rpc(type, payload);
+  }
+}
 async function onSolve() {
   try { const _lq = latestQuestion; if (_lq && _lq.questionId && window.__c1LastQid === _lq.questionId && Date.now() - window.__c1LastT < 6000) { console.log('[panel] 同题6s内重复求解——去重'); return; } if (_lq) { window.__c1LastQid = _lq.questionId; window.__c1LastT = Date.now(); } } catch (eDp) {}
   if (window.__c1Ka) clearInterval(window.__c1Ka);
@@ -88,7 +121,7 @@ async function onSolve() {
   busy.solve = true; refs.sync();
   clearResultArea(); refs.fillStatus.textContent = '求解中…（题库扫描 → 凭证映射 → 模型兜底）';
   try {
-    const r = await rpc('solve', { question: latestQuestion, direction: await getDir() }); if (r) r.qid = (latestQuestion && latestQuestion.questionId) || null;
+    const r = await rpcDirect('solve', { question: latestQuestion, direction: await getDir() }); if (r) r.qid = (latestQuestion && latestQuestion.questionId) || null;
     if (r && r.question && r.question.questionId && latestQuestion && latestQuestion.questionId && r.question.questionId !== latestQuestion.questionId) { lastResult = null; refs.fillStatus.textContent = '✗ 页面题目已变化——求解结果已丢弃，请重新求解'; traceC1('panel', '✗ 结果丢弃: 返回qid≠面板qid（时序竞争·P5）'); } else { lastResult = r; renderResult(r); }
   } catch (e) {
     refs.fillStatus.textContent = '✗ ' + String(e.message || e);
