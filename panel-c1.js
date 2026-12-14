@@ -103,7 +103,7 @@ async function rpcDirect(type, payload) {
       } catch (eEv) {}
     }, 2000);
     try {
-      const r = await fn(payload && payload.q ? payload.q : payload);
+      const _qq = (payload && typeof payload === 'object' && payload.question) ? payload.question : payload; const r = await fn(_qq, { direction: (payload && payload.direction) || '' });
       console.log('[panel] 引擎直连完成·' + (Date.now() - t0) + 'ms');
       return r;
     } finally { if (__c1EvTimer) { clearInterval(__c1EvTimer); __c1EvTimer = null; } }

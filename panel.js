@@ -266,8 +266,14 @@ async function perform(action, data = {}, configured = false) {
   }
 }
 function showConnectionMode() {
-  // 内测阶段只保留官方卡密模式，隐藏本地模式和 API 模式入口。
-  $('native-recovery').hidden = true;
+  // M1.5 解封（用户确认恢复）: 本地/API模式入口恢复——官方卡密模式保留不动
+  const _sel = document.getElementById('connection-mode');
+  if (_sel) {
+    for (const o of _sel.querySelectorAll('option')) { o.hidden = false; o.disabled = false; }
+    if (!_sel.querySelector('option[value="api"]')) { const oA = document.createElement('option'); oA.value = 'api'; oA.textContent = 'API 模式（自定义模型服务）'; _sel.appendChild(oA); }
+    if (!_sel.querySelector('option[value="local"]')) { const oL = document.createElement('option'); oL.value = 'local'; oL.textContent = '本地 CLI 模式'; _sel.appendChild(oL); }
+    $('native-recovery').hidden = _sel.value !== 'local' || !nativeBridgeFailed;
+  }
   updateSummary();
 }
 $('connection-mode').addEventListener('change', () => { connection = null; showError(''); if (currentState) render({ ...currentState, error: '' }); showConnectionMode(); void refreshHealth(); });
