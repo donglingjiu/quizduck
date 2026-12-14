@@ -38,7 +38,10 @@ const courses = createCourseRuntime({
 // 授权会话仅由后台服务持有，不进入题目状态与页内消息。
 void protectApiStorage().then(() => apiSettings()).catch(() => {});
 // M2.4: 用户自有密钥在手(apiVault)→建国寄生配置清除——治桥接回写幽灵(会话凭证被共享key反复污染+apiVault被rememberKey:false反复删除+KB_RT劫持+kbPing空耗)
-void (async function () { try { const g24 = await chrome.storage.local.get(['apiVault', 'kbApiConfig']); if (g24.apiVault && g24.kbApiConfig) { await chrome.storage.local.remove(['kbApiConfig', 'kbBridgedAt']); console.log('[M2.4] 建国寄生配置已清除(apiVault在手·桥接回写/KB_RT劫持/kbPing体检全部断粮)'); } } catch (e24) {} })();
+void (async function () { try { const g24 = await chrome.storage.local.get(['apiVault', 'kbApiConfig', 'apiConfig']); const s24 = await chrome.storage.session.get('apiCredential').catch(function () { return {}; }); const kbc24 = g24.kbApiConfig; const own24 = !!(g24.apiVault || (s24 && s24.apiCredential) || (g24.apiConfig && g24.apiConfig.model && kbc24 && kbc24.model && g24.apiConfig.model !== kbc24.model)); if (kbc24 && own24) { await chrome.storage.local.remove(['kbApiConfig', 'kbBridgedAt']); console.log('[M2.4] 建国寄生配置已清除(触发: ' + (g24.apiVault ? 'vault' : ((s24 && s24.apiCredential) ? '会话key' : '自有config模型不符')) + '·M2.8扩条件·桥接回写/KB_RT劫持/kbPing体检全部断粮)'); } } catch (e24) {} })();
+// M2.8: 用户自有配置缓存(桥接拒写守卫数据源·onChanged实时刷新·同步读取无await)
+let _ownCfgCache7 = null;
+try { chrome.storage.local.get('apiConfig').then(function (d7) { _ownCfgCache7 = (d7 && d7.apiConfig) || null; }).catch(function () {}); chrome.storage.onChanged.addListener(function (ch7, a7) { if (a7 === 'local' && ch7.apiConfig) _ownCfgCache7 = ch7.apiConfig.newValue || null; }); } catch (e7c) {}
 const hydrated = chrome.storage.session.get('taskState').then(({ taskState }) => {
   if (taskState) state = { ...emptyState(), ...taskState, busy: false, operation: null, paused: false, pauseReason: null, phase: taskState.busy ? 'interrupted' : taskState.phase, error: taskState.busy ? '浏览器后台曾重启，任务已停止。请重新读取或求解。' : taskState.error };
   hydrationComplete = true;
@@ -1384,7 +1387,8 @@ async function kbBridgeNative(force) {
     if (!force && Date.now() - kbBridgedAt < KB_BRIDGE_COOLDOWN)
       return { ok: false, skip: 'cooldown' };
     if (!kbApiConfig.apiKey || !kbApiConfig.baseUrl || !kbApiConfig.model)
-      return { ok: false, skip: 'no-cfg' };
+      if (_ownCfgCache7 && _ownCfgCache7.model) return { ok: false, skip: 'user-own-config' }; // M2.8: 用户自有配置在位→桥接拒写(缓存式同步守卫·治启动竞态)
+return { ok: false, skip: 'no-cfg' };
     await saveApiSettings(
       { baseUrl: kbApiConfig.baseUrl, model: kbApiConfig.model, connectionMode: 'api',
         protocol: 'auto', timeoutSeconds: 180 },
