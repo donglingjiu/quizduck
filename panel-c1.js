@@ -251,11 +251,11 @@ function buildPracticeCard() {
   card.appendChild(gd);
   const td = el('details'); td.appendChild(el('summary', null, 'C1 日志（最近40条）'));
   refs.traceList = el('pre', 'caption', ''); td.appendChild(refs.traceList);
-  refs.traceList.style.userSelect = 'text';
+  refs.traceList.style.userSelect = 'text'; refs.traceList.style.whiteSpace = 'pre-wrap'; refs.traceList.style.wordBreak = 'break-all'; refs.traceList.style.maxHeight = '320px'; refs.traceList.style.overflowY = 'auto'; refs.traceList.style.overflowX = 'hidden';
   const trow = el('div', 'button-row');
   const tRef = el('button', 'quiet', '刷新'); tRef.type = 'button';
   const tClr = el('button', 'quiet', '清空'); tClr.type = 'button';
-  trow.appendChild(tRef); trow.appendChild(tClr); td.appendChild(trow);
+  trow.appendChild(tRef); trow.appendChild(tClr); const tCopy = el('button', 'quiet', '复制'); tCopy.type = 'button'; tCopy.addEventListener('click', function () { Promise.resolve().then(function () { return navigator.clipboard.writeText(refs.traceList.textContent || ''); }).then(function () { tCopy.textContent = '已复制'; }).catch(function () { tCopy.textContent = '复制失败'; }); setTimeout(function () { tCopy.textContent = '复制'; }, 1500); }); trow.appendChild(tCopy); td.appendChild(trow);
   card.appendChild(td);
   host.appendChild(card);
   refs.solveBtn.addEventListener('click', onSolve);
