@@ -37,6 +37,8 @@ const courses = createCourseRuntime({
 });
 // 授权会话仅由后台服务持有，不进入题目状态与页内消息。
 void protectApiStorage().then(() => apiSettings()).catch(() => {});
+// M2.4: 用户自有密钥在手(apiVault)→建国寄生配置清除——治桥接回写幽灵(会话凭证被共享key反复污染+apiVault被rememberKey:false反复删除+KB_RT劫持+kbPing空耗)
+void (async function () { try { const g24 = await chrome.storage.local.get(['apiVault', 'kbApiConfig']); if (g24.apiVault && g24.kbApiConfig) { await chrome.storage.local.remove(['kbApiConfig', 'kbBridgedAt']); console.log('[M2.4] 建国寄生配置已清除(apiVault在手·桥接回写/KB_RT劫持/kbPing体检全部断粮)'); } } catch (e24) {} })();
 const hydrated = chrome.storage.session.get('taskState').then(({ taskState }) => {
   if (taskState) state = { ...emptyState(), ...taskState, busy: false, operation: null, paused: false, pauseReason: null, phase: taskState.busy ? 'interrupted' : taskState.phase, error: taskState.busy ? '浏览器后台曾重启，任务已停止。请重新读取或求解。' : taskState.error };
   hydrationComplete = true;
