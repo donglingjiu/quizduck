@@ -21,7 +21,7 @@ port.onMessage.addListener((message) => {
   activity();
 });
 worker.onmessage = ({ data }) => { jobs.delete(data.requestId); port.postMessage(data); activity(); };
-worker.onerror = (event) => {
+worker.onerror = (event) => { try { if (event && event.message) console.warn('[kb] API Worker 异常(仅错误消息·不含请求数据): ' + String(event.message).slice(0, 160)); } catch (eW8) {}
   failed = true; event.preventDefault(); // 不把 Worker 的异常正文或请求数据输出到控制台。
   for (const requestId of jobs.keys()) port.postMessage({ type: 'error', requestId, error: 'API Worker 运行失败，未自动重试', code: 'API_WORKER' });
   jobs.clear(); activity();
