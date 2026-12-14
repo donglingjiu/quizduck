@@ -81,7 +81,7 @@ function renderResult(r) {
 async function onSolve() {
   if (!latestQuestion) { refs.fillStatus.textContent = '请先用上方「重新读取 ↻」读取题目'; return; }
   busy.solve = true; refs.sync();
-  refs.fillStatus.textContent = '求解中…（题库扫描 → 凭证映射 → 模型兜底）';
+  clearResultArea(); refs.fillStatus.textContent = '求解中…（题库扫描 → 凭证映射 → 模型兜底）';
   try {
     const r = await rpc('solve', { question: latestQuestion, direction: await getDir() }); if (r) r.qid = (latestQuestion && latestQuestion.questionId) || null;
     if (r && r.question && r.question.questionId && latestQuestion && latestQuestion.questionId && r.question.questionId !== latestQuestion.questionId) { lastResult = null; refs.fillStatus.textContent = '✗ 页面题目已变化——求解结果已丢弃，请重新求解'; traceC1('panel', '✗ 结果丢弃: 返回qid≠面板qid（时序竞争·P5）'); } else { lastResult = r; renderResult(r); }
