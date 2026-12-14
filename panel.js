@@ -266,14 +266,20 @@ async function perform(action, data = {}, configured = false) {
   }
 }
 function showConnectionMode() {
-  // M1.5 解封（用户确认恢复）: 本地/API模式入口恢复——官方卡密模式保留不动
+  // M1.5b 解封v2: select本体+祖先链unhide(治v1只解option层粒度错误#30) + change事件让既有handler揭示API表单(官方卡密保留)
   const _sel = document.getElementById('connection-mode');
   if (_sel) {
+    _sel.hidden = false;
+    for (let anc = _sel.parentElement; anc && anc !== document.body; anc = anc.parentElement) { if (anc.hidden) anc.hidden = false; }
     for (const o of _sel.querySelectorAll('option')) { o.hidden = false; o.disabled = false; }
     if (!_sel.querySelector('option[value="api"]')) { const oA = document.createElement('option'); oA.value = 'api'; oA.textContent = 'API 模式（自定义模型服务）'; _sel.appendChild(oA); }
     if (!_sel.querySelector('option[value="local"]')) { const oL = document.createElement('option'); oL.value = 'local'; oL.textContent = '本地 CLI 模式'; _sel.appendChild(oL); }
-    $('native-recovery').hidden = _sel.value !== 'local' || !nativeBridgeFailed;
+    try { _sel.dispatchEvent(new Event('change')); } catch (eEv) {}
+    console.log('[M1.5b] connection-mode unhidden·value=' + _sel.value + '·options=' + _sel.options.length);
+  } else {
+    console.warn('[M1.5b] #connection-mode 不在DOM——贴回此行');
   }
+  $('native-recovery').hidden = $('connection-mode') ? $('connection-mode').value !== 'local' || !nativeBridgeFailed : true;
   updateSummary();
 }
 $('connection-mode').addEventListener('change', () => { connection = null; showError(''); if (currentState) render({ ...currentState, error: '' }); showConnectionMode(); void refreshHealth(); });
