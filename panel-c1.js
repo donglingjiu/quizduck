@@ -51,7 +51,7 @@ chrome.runtime.onMessage.addListener(function (msg, sender) {
   if (sender && sender.id && sender.id !== chrome.runtime.id) return;
   if (msg && msg.type === 'state' && msg.state && msg.state.question) {
     const q = msg.state.question;
-    if (qOpts(q).length || qStem(q)) { latestQuestion = q; renderQuestion(); if (lastResult && lastResult.qid && q.questionId && q.questionId !== lastResult.qid) refs.fillStatus.textContent = '⚠ 已切到新题（' + q.questionId + '），上次结果属于 ' + lastResult.qid + '，请重新求解'; }
+    if (qOpts(q).length || qStem(q)) { latestQuestion = q; renderQuestion(); if (lastResult && lastResult.qid && q.questionId && q.questionId !== lastResult.qid) { refs.fillStatus.textContent = '⚠ 已切到新题（' + q.questionId + '），上次结果属于 ' + lastResult.qid + '——结果区已清空，请重新求解'; lastResult = null; clearResultArea(); if (refs.sync) refs.sync(); } }
   }
 });
 
@@ -64,7 +64,7 @@ function renderQuestion() {
 
 function renderResult(r) {
   const opts = qOpts(latestQuestion);
-  refs.conf.textContent = (r.confidence || 0) + '%' + (r.source ? ' · ' + r.source : '');
+  refs.conf.textContent = (r.confidence || 0) + '%' + (r.source ? ' · ' + r.source : '') + (r.qid ? ' · 属' + String(r.qid).slice(0, 6) : '');
   const lines = String(r.letters || '').split('').filter(Boolean).map(function (L) {
     const o = opts.find(function (x) { return x && x.label === L; });
     return L + '. ' + (o ? String(o.text || '').replace(/^[A-Fa-f]\s*[:：.、)）]\s*/, '').replace(/\s*\n\s*/g, ' ').replace(/(?:上一题|下一题|答题卡|交卷)[\s\S]*$/, '').slice(0, 100) : '?');
@@ -78,7 +78,12 @@ function renderResult(r) {
   if (refs.sync) refs.sync();
 }
 
+function clearResultArea() { refs.conf.textContent = ''; refs.answer.textContent = '（求解中——完成后显示本题结果）'; refs.expl.textContent = ''; refs.evList.textContent = ''; }
 async function onSolve() {
+  try { const _lq = latestQuestion; if (_lq && _lq.questionId && window.__c1LastQid === _lq.questionId && Date.now() - window.__c1LastT < 6000) { console.log('[panel] 同题6s内重复求解——去重'); return; } if (_lq) { window.__c1LastQid = _lq.questionId; window.__c1LastT = Date.now(); } } catch (eDp) {}
+  if (window.__c1Ka) clearInterval(window.__c1Ka);
+  window.__c1KaT0 = Date.now();
+  window.__c1Ka = setInterval(function () { if (Date.now() - window.__c1KaT0 > 480000) { clearInterval(window.__c1Ka); window.__c1Ka = null; return; } try { chrome.runtime.sendMessage({ type: 'c1-ka' }, function () { void chrome.runtime.lastError; }); } catch (eKa) {} }, 20000);
   if (!latestQuestion) { refs.fillStatus.textContent = '请先用上方「重新读取 ↻」读取题目'; return; }
   busy.solve = true; refs.sync();
   clearResultArea(); refs.fillStatus.textContent = '求解中…（题库扫描 → 凭证映射 → 模型兜底）';
@@ -193,7 +198,7 @@ async function refreshStats() {
 async function refreshTrace() {
   if (!refs.traceList) return;
   const d = await chrome.storage.local.get('c1Trace');
-  const list = (d.c1Trace || []).slice(-40);
+  const list = (d.c1Trace || []).slice(-100);
   refs.traceList.textContent = list.map(function (t) { return new Date(t.at).toLocaleTimeString() + ' ' + t.event + ' ' + t.msg; }).join('\n') || '（暂无日志）';
   refs.traceList.textContent = refs.traceList.textContent.split('\n').filter(Boolean).reverse().join('\n');
 }
@@ -249,7 +254,7 @@ function buildPracticeCard() {
   refs.fsPick = el('button', 'quiet', '选择归档目录'); refs.fsPick.type = 'button';
   fsrow.appendChild(refs.fsPick); gd.appendChild(fsrow);
   card.appendChild(gd);
-  const td = el('details'); td.appendChild(el('summary', null, 'C1 日志（最近40条）'));
+  const td = el('details'); td.appendChild(el('summary', null, 'C1 日志（最近100条）'));
   refs.traceList = el('pre', 'caption', ''); td.appendChild(refs.traceList);
   refs.traceList.style.userSelect = 'text'; refs.traceList.style.whiteSpace = 'pre-wrap'; refs.traceList.style.wordBreak = 'break-all'; refs.traceList.style.maxHeight = '320px'; refs.traceList.style.overflowY = 'auto'; refs.traceList.style.overflowX = 'hidden';
   const trow = el('div', 'button-row');

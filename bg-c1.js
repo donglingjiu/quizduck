@@ -7,6 +7,8 @@ import { traceC1 } from './lib/c1/trace.js';
 
 const PORT = 'c1-v2';
 
+chrome.runtime.onMessage.addListener(function (m) { if (m && m.type === 'c1-ka') { /* keepalive: 事件到达即重置SW空闲计时 */ } });
+
 chrome.runtime.onConnect.addListener(function (port) {
   if (port.name !== PORT) return;
   port.onMessage.addListener(function (msg) {
