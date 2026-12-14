@@ -266,21 +266,23 @@ async function perform(action, data = {}, configured = false) {
   }
 }
 function showConnectionMode() {
-  // M1.5b 解封v2: select本体+祖先链unhide(治v1只解option层粒度错误#30) + change事件让既有handler揭示API表单(官方卡密保留)
-  const _sel = document.getElementById('connection-mode');
-  if (_sel) {
-    _sel.hidden = false;
-    for (let anc = _sel.parentElement; anc && anc !== document.body; anc = anc.parentElement) { if (anc.hidden) anc.hidden = false; }
-    for (const o of _sel.querySelectorAll('option')) { o.hidden = false; o.disabled = false; }
-    if (!_sel.querySelector('option[value="api"]')) { const oA = document.createElement('option'); oA.value = 'api'; oA.textContent = 'API 模式（自定义模型服务）'; _sel.appendChild(oA); }
-    if (!_sel.querySelector('option[value="local"]')) { const oL = document.createElement('option'); oL.value = 'local'; oL.textContent = '本地 CLI 模式'; _sel.appendChild(oL); }
-    try { _sel.dispatchEvent(new Event('change')); } catch (eEv) {}
-    console.log('[M1.5b] connection-mode unhidden·value=' + _sel.value + '·options=' + _sel.options.length);
-  } else {
-    console.warn('[M1.5b] #connection-mode 不在DOM——贴回此行');
+  // M2.2b: 考古恢复(c248b44c verbatim: 四容器联动) + 模式响应 + null守卫 + 无dispatch(治#33 RangeError递归——L285监听器自会联动)
+  const sel = document.getElementById("connection-mode");
+  const mode = sel ? sel.value : "official";
+  const setH = (id, h) => { const el = document.getElementById(id); if (el) el.hidden = h; };
+  setH("api-settings", mode !== "api");
+  setH("local-settings", mode !== "local");
+  setH("official-settings", mode !== "official");
+  setH("refresh", false);
+  setH("native-recovery", !(mode === "local" && nativeBridgeFailed));
+  if (sel) {
+    sel.hidden = false;
+    for (const o of sel.querySelectorAll("option")) { o.hidden = false; o.disabled = false; }
+    if (!sel.querySelector('option[value="api"]')) { const oA = document.createElement("option"); oA.value = "api"; oA.textContent = "API 模式（自定义模型服务）"; sel.appendChild(oA); }
+    if (!sel.querySelector('option[value="local"]')) { const oL = document.createElement("option"); oL.value = "local"; oL.textContent = "本地 CLI 模式"; sel.appendChild(oL); }
   }
-  $('native-recovery').hidden = $('connection-mode') ? $('connection-mode').value !== 'local' || !nativeBridgeFailed : true;
   updateSummary();
+  try { const elA = document.getElementById("api-settings"); console.log("[M2.2b] mode=" + mode + "·api表单可见=" + (elA ? !elA.hidden : "缺容器")); } catch (eL) {}
 }
 $('connection-mode').addEventListener('change', () => { connection = null; showError(''); if (currentState) render({ ...currentState, error: '' }); showConnectionMode(); void refreshHealth(); });
 $('refresh').addEventListener('click', refreshHealth);
