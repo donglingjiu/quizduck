@@ -333,6 +333,23 @@ function buildBankMgmt() {
   const kbUrl = document.createElement('input'); kbUrl.type = 'text'; kbUrl.placeholder = '粘贴考试大纲/课程详情页URL(http(s)://…)'; kbUrl.style.maxWidth = '420px';
   const kbRun = el('button', 'secondary', '大纲爬取→入库'); kbRun.type = 'button';
   kbRow.appendChild(kbUrl); kbRow.appendChild(kbRun);
+  const kbCur = el('button', 'quiet', '当前页模式→入库'); kbCur.type = 'button'; kbRow.appendChild(kbCur);
+  kbCur.addEventListener('click', async function () { /* M70CUR 当前页模式: 前台标签innerText直采(登录态/SPA免疫·管线srcText路·考试页守卫) */
+    try {
+      const tabs70 = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+      const tb70 = tabs70 && tabs70[0];
+      if (!tb70) { kbOut.textContent = '✗ 无活动标签页'; return; }
+      const o70 = await chrome.scripting.executeScript({ target: { tabId: tb70.id }, func: function () { return String((document.body && document.body.innerText) || ''); } });
+      const txt70 = String(((o70 || []).map(function (x) { return x && x.result; }).filter(Boolean)[0]) || '').trim();
+      if (/答题卡/.test(txt70) && /下一题/.test(txt70)) { kbOut.textContent = '✗ 当前标签页是考试页——请切到考试大纲/课程页再点当前页模式'; return; }
+      if (txt70.length < 500) { kbOut.textContent = '✗ 当前标签页正文过短(' + txt70.length + '字)——请切到大纲/课程页'; return; }
+      kbOut.textContent = '当前页模式运行中…(' + txt70.length + '字直采·勿关面板勿重载)';
+      const S70 = await import('./lib/kb/syllabus.js');
+      const r70 = await S70.runSyllabusPipeline(String(tb70.url || ''), { text: txt70 });
+      kbOut.textContent = (r70 && r70.ok ? '✓ ' : '✗ ') + JSON.stringify(r70).slice(0, 240);
+      kbRefresh();
+    } catch (e70) { kbOut.textContent = '✗ ' + String((e70 && e70.message) || e70).slice(0, 160); }
+  });
   const kbOut = el('p', 'caption', '');
   box.appendChild(sep68); box.appendChild(kbStat); box.appendChild(kbRow); box.appendChild(kbOut);
   async function kbRefresh() {
