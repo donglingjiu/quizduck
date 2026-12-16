@@ -326,7 +326,40 @@ function buildBankMgmt() {
   const docBtn = el('button', 'secondary', '文档导入(PDF/DOCX/TXT)'); docBtn.type = 'button';
   const doc = document.createElement('input'); doc.type = 'file'; doc.accept = '.pdf,.docx,.txt,.md,.json'; doc.style.maxWidth = '220px';
   row3.appendChild(docBtn); row3.appendChild(doc); box.appendChild(row3);
-  refs.mgmtOut = el('p', 'caption', ''); box.appendChild(refs.mgmtOut);
+    /* ===== M68DASH68 kb管线仪表盘(panel语境·动态import合法区·控制台退役) ===== */
+  const sep68 = el('div', 'caption', '—— kb管线仪表盘(m68·配置/方向/健康/爬取) ——');
+  const kbStat = el('p', 'caption', '（读数中…）');
+  const kbRow = el('div', 'button-row');
+  const kbUrl = document.createElement('input'); kbUrl.type = 'text'; kbUrl.placeholder = '粘贴考试大纲/课程详情页URL(http(s)://…)'; kbUrl.style.maxWidth = '420px';
+  const kbRun = el('button', 'secondary', '大纲爬取→入库'); kbRun.type = 'button';
+  kbRow.appendChild(kbUrl); kbRow.appendChild(kbRun);
+  const kbOut = el('p', 'caption', '');
+  box.appendChild(sep68); box.appendChild(kbStat); box.appendChild(kbRow); box.appendChild(kbOut);
+  async function kbRefresh() {
+    try {
+      const parts = [];
+      try { const A68 = await import('./lib/c1/api.js'); const c68 = await A68.resolveConfig(); parts.push('配置:✓' + ((c68 && (c68.source || c68.model)) || '?')); }
+      catch (eC68) { parts.push('配置:✗' + String((eC68 && eC68.message) || eC68).slice(0, 46) + '(设置区输口令/贴key)'); }
+      try { const d68 = await chrome.storage.local.get('c1Bank'); const b68 = d68.c1Bank || {}; const by68 = {}; let t68 = 0, at68 = 0, op68 = 0;
+        Object.keys(b68).forEach(function (k) { const e68 = b68[k] || {}; t68++; const dd = e68.d || '(空)'; by68[dd] = (by68[dd] || 0) + 1; if (e68.answerText) at68++; if (Array.isArray(e68.opts) && e68.opts.length >= 2) op68++; });
+        parts.push('方向:' + JSON.stringify(by68) + ' · 库:' + t68 + '·at' + (t68 ? Math.round(at68 / t68 * 100) : 0) + '%·opts' + (t68 ? Math.round(op68 / t68 * 100) : 0) + '%'); } catch (eB68) {}
+      try { const h68 = await bank.bankHealth(); parts.push('池:' + ((h68 && h68.frozenPool) != null ? h68.frozenPool : '?') + '·vault:' + (h68 && h68.vaultSyncedAt ? '同步' : '未')); } catch (eH68) {}
+      kbStat.textContent = parts.join(' | ');
+    } catch (e68r) { kbStat.textContent = '✗ ' + String((e68r && e68r.message) || e68r).slice(0, 80); }
+  }
+  kbRun.addEventListener('click', async function () {
+    const u68 = String(kbUrl.value || '').trim();
+    if (!/^https?:\/\//.test(u68)) { kbOut.textContent = '✗ URL需http(s)://开头'; return; }
+    kbOut.textContent = '管线运行中…(🧠提取→🕸️爬取→📥入库·数分钟·勿关面板勿重载)';
+    try {
+      const S68 = await import('./lib/kb/syllabus.js');
+      const r68 = await S68.runSyllabusPipeline(u68, {});
+      kbOut.textContent = (r68 && r68.ok ? '✓ ' : '✗ ') + JSON.stringify(r68).slice(0, 240);
+      kbRefresh();
+    } catch (e68) { kbOut.textContent = '✗ ' + String((e68 && e68.message) || e68).slice(0, 160) + '(API未配/锁定→设置区解锁)'; }
+  });
+  kbRefresh();
+refs.mgmtOut = el('p', 'caption', ''); box.appendChild(refs.mgmtOut);
   det.appendChild(box);
   host.appendChild(det);
   exp.addEventListener('click', async function () {
