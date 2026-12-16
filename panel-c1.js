@@ -365,7 +365,7 @@ function buildBankMgmt() {
   });
   function _m73show(j73) { /* M73SHOW m73 结构化结果: 读数一行+失败明细+trace尾 */
     if (!j73) return '✗ 无返回';
-    const h73 = (j73.ok ? '✓ ' : '✗ ') + 'pts:' + (j73.points != null ? j73.points : '?') + ' pages:' + (j73.pages != null ? j73.pages : '?') + ' added:' + (j73.added != null ? j73.added : '?') + ' gen:' + (j73.generated != null ? j73.generated : '?') + '/' + (j73.genCalls != null ? j73.genCalls : '?') + '+' + (j73.genFails != null ? j73.genFails : '?') + ' rd:' + (j73.readerDead != null ? j73.readerDead : '?') + ' ' + (j73.direction || '');
+    const h73 = (j73.ok ? '✓ ' : '✗ ') + 'pts:' + (j73.points != null ? j73.points : '?') + ' pages:' + (j73.pages != null ? j73.pages : '?') + ' added:' + (j73.added != null ? j73.added : '?') + ' gen:' + (j73.generated != null ? j73.generated : '?') + '/' + (j73.genCalls != null ? j73.genCalls : '?') + '+' + (j73.genFails != null ? j73.genFails : '?') + ' rd:' + (j73.readerDead != null ? j73.readerDead : '?') + ' ' + (j73.direction || '') + (j73.msg ? '\n✗ ' + String(j73.msg).slice(0, 150) : ''); /* M78MSG */
     let t73 = '';
     if (j73.genErrs && j73.genErrs.length) t73 += '\n' + j73.genErrs.map(function (x) { return '⚠ 生成' + x; }).join('\n');
     if (j73.qErrs && j73.qErrs.length) t73 += '\n' + j73.qErrs.slice(0, 3).map(function (x) { return '⚠ ' + x; }).join('\n');
@@ -384,6 +384,7 @@ function buildBankMgmt() {
         parts.push('方向:' + JSON.stringify(by68) + ' · 库:' + t68 + '·at' + (t68 ? Math.round(at68 / t68 * 100) : 0) + '%·opts' + (t68 ? Math.round(op68 / t68 * 100) : 0) + '%'); } catch (eB68) {}
       try { const h68 = await bank.bankHealth(); parts.push('池:' + ((h68 && h68.frozenPool) != null ? h68.frozenPool : '?') + '·vault:' + (h68 && h68.vaultSyncedAt ? '同步' : '未')); } catch (eH68) {}
       kbStat.textContent = parts.join(' | ');
+      try { if (typeof refreshStats === 'function') refreshStats(); } catch (_eR78) {} /* m78 标题同步best-effort(refreshStats名未实文验证·guard保护·题库管理上下文已入dump37) */
     } catch (e68r) { kbStat.textContent = '✗ ' + String((e68r && e68r.message) || e68r).slice(0, 80); }
   }
   kbRun.addEventListener('click', async function () {
