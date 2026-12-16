@@ -350,12 +350,19 @@ function buildBankMgmt() {
       const S70 = _S70P || await import('./lib/kb/syllabus.js');
       const r70 = await S70.runSyllabusPipeline(String(tb70.url || ''), { text: txt70 });
       clearInterval(_iv70); if (S70.sylFastGen) S70.sylFastGen(false);
+      _m73last = r70;
       kbOut.textContent = _m73show(r70);
       kbRefresh();
     } catch (e70) { clearInterval(_iv70); if (_S70P && _S70P.sylFastGen) _S70P.sylFastGen(false); kbOut.textContent = '✗ ' + String((e70 && e70.message) || e70).slice(0, 160); }
   });
   const kbOut = el('p', 'caption', '');
   kbOut.style.whiteSpace = 'pre-wrap';
+  const kbCopy = el('button', 'quiet', '复制完整结果'); kbCopy.type = 'button';
+  let _m73last = null; /* M74COPY 完整结果暂存(修kbOut截断复制不全) */
+  kbCopy.addEventListener('click', async function () {
+    if (!_m73last) { kbOut.textContent = '（暂无完整结果——先运行一次爬取）'; return; }
+    try { await navigator.clipboard.writeText(JSON.stringify(_m73last, null, 1)); kbCopy.textContent = '✓ 已复制'; setTimeout(function () { kbCopy.textContent = '复制完整结果'; }, 1600); } catch (eC74) { kbOut.textContent = '✗ 复制失败: ' + String((eC74 && eC74.message) || eC74); }
+  });
   function _m73show(j73) { /* M73SHOW m73 结构化结果: 读数一行+失败明细+trace尾 */
     if (!j73) return '✗ 无返回';
     const h73 = (j73.ok ? '✓ ' : '✗ ') + 'pts:' + (j73.points != null ? j73.points : '?') + ' pages:' + (j73.pages != null ? j73.pages : '?') + ' added:' + (j73.added != null ? j73.added : '?') + ' gen:' + (j73.generated != null ? j73.generated : '?') + '/' + (j73.genCalls != null ? j73.genCalls : '?') + '+' + (j73.genFails != null ? j73.genFails : '?') + ' rd:' + (j73.readerDead != null ? j73.readerDead : '?') + ' ' + (j73.direction || '');
@@ -366,7 +373,7 @@ function buildBankMgmt() {
     if (j73.meta) t73 += '\nmeta:' + JSON.stringify(j73.meta).slice(0, 120);
     return h73 + t73;
   }
-  box.appendChild(sep68); box.appendChild(kbStat); box.appendChild(kbRow); box.appendChild(kbOut);
+  box.appendChild(sep68); box.appendChild(kbStat); box.appendChild(kbRow); box.appendChild(kbOut); box.appendChild(kbCopy);
   async function kbRefresh() {
     try {
       const parts = [];
@@ -390,6 +397,7 @@ function buildBankMgmt() {
       const S68 = _S68P || await import('./lib/kb/syllabus.js');
       const r68 = await S68.runSyllabusPipeline(u68, {});
       clearInterval(_iv68);
+      _m73last = r68;
       kbOut.textContent = _m73show(r68);
       kbRefresh();
     } catch (e68) { clearInterval(_iv68); kbOut.textContent = '✗ ' + String((e68 && e68.message) || e68).slice(0, 160) + '(API未配/锁定→设置区解锁)'; }
