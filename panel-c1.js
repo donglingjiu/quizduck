@@ -343,14 +343,29 @@ function buildBankMgmt() {
       const txt70 = String(((o70 || []).map(function (x) { return x && x.result; }).filter(Boolean)[0]) || '').trim();
       if (/答题卡/.test(txt70) && /下一题/.test(txt70)) { kbOut.textContent = '✗ 当前标签页是考试页——请切到考试大纲/课程页再点当前页模式'; return; }
       if (txt70.length < 500) { kbOut.textContent = '✗ 当前标签页正文过短(' + txt70.length + '字)——请切到大纲/课程页'; return; }
-      kbOut.textContent = '当前页模式运行中…(' + txt70.length + '字直采·勿关面板勿重载)';
-      const S70 = await import('./lib/kb/syllabus.js');
+      kbOut.textContent = '当前页模式运行中…(' + txt70.length + '字直采·fastGen直奔生成)';
+      var _S70P = null; try { _S70P = await import('./lib/kb/syllabus.js'); } catch (eI70) {}
+      if (_S70P && _S70P.sylFastGen) _S70P.sylFastGen(true); /* m73 当前页=纯生成路 */
+      var _iv70 = setInterval(function () { if (!_S70P || !_S70P.sylLastTrace) return; const _tt70 = _S70P.sylLastTrace().slice(-5); kbOut.textContent = '运行中…(' + txt70.length + '字)\n' + (_tt70.join('\n') || '(等待trace…)'); }, 2000); /* m73 迷你控制台 */
+      const S70 = _S70P || await import('./lib/kb/syllabus.js');
       const r70 = await S70.runSyllabusPipeline(String(tb70.url || ''), { text: txt70 });
-      kbOut.textContent = (r70 && r70.ok ? '✓ ' : '✗ ') + JSON.stringify(r70).slice(0, 240);
+      clearInterval(_iv70); if (S70.sylFastGen) S70.sylFastGen(false);
+      kbOut.textContent = _m73show(r70);
       kbRefresh();
-    } catch (e70) { kbOut.textContent = '✗ ' + String((e70 && e70.message) || e70).slice(0, 160); }
+    } catch (e70) { clearInterval(_iv70); if (_S70P && _S70P.sylFastGen) _S70P.sylFastGen(false); kbOut.textContent = '✗ ' + String((e70 && e70.message) || e70).slice(0, 160); }
   });
   const kbOut = el('p', 'caption', '');
+  kbOut.style.whiteSpace = 'pre-wrap';
+  function _m73show(j73) { /* M73SHOW m73 结构化结果: 读数一行+失败明细+trace尾 */
+    if (!j73) return '✗ 无返回';
+    const h73 = (j73.ok ? '✓ ' : '✗ ') + 'pts:' + (j73.points != null ? j73.points : '?') + ' pages:' + (j73.pages != null ? j73.pages : '?') + ' added:' + (j73.added != null ? j73.added : '?') + ' gen:' + (j73.generated != null ? j73.generated : '?') + '/' + (j73.genCalls != null ? j73.genCalls : '?') + '+' + (j73.genFails != null ? j73.genFails : '?') + ' rd:' + (j73.readerDead != null ? j73.readerDead : '?') + ' ' + (j73.direction || '');
+    let t73 = '';
+    if (j73.genErrs && j73.genErrs.length) t73 += '\n' + j73.genErrs.map(function (x) { return '⚠ 生成' + x; }).join('\n');
+    if (j73.qErrs && j73.qErrs.length) t73 += '\n' + j73.qErrs.slice(0, 3).map(function (x) { return '⚠ ' + x; }).join('\n');
+    if (j73.trace && j73.trace.length) t73 += '\n' + j73.trace.slice(-4).join('\n');
+    if (j73.meta) t73 += '\nmeta:' + JSON.stringify(j73.meta).slice(0, 120);
+    return h73 + t73;
+  }
   box.appendChild(sep68); box.appendChild(kbStat); box.appendChild(kbRow); box.appendChild(kbOut);
   async function kbRefresh() {
     try {
@@ -368,13 +383,18 @@ function buildBankMgmt() {
     const u68 = String(kbUrl.value || '').trim();
     if (!/^https?:\/\//.test(u68)) { kbOut.textContent = '✗ URL需http(s)://开头'; return; }
     kbOut.textContent = '管线运行中…(🧠提取→🕸️爬取→📥入库·数分钟·勿关面板勿重载)';
+    var _S68P = null; try { _S68P = await import('./lib/kb/syllabus.js'); } catch (eI68) {}
+    if (_S68P && _S68P.sylFastGen) _S68P.sylFastGen(false);
+    var _iv68 = setInterval(function () { if (!_S68P || !_S68P.sylLastTrace) return; const _tt68 = _S68P.sylLastTrace().slice(-5); kbOut.textContent = '运行中…\n' + (_tt68.join('\n') || '(等待trace…)'); }, 2000); /* m73 迷你控制台 */
     try {
-      const S68 = await import('./lib/kb/syllabus.js');
+      const S68 = _S68P || await import('./lib/kb/syllabus.js');
       const r68 = await S68.runSyllabusPipeline(u68, {});
-      kbOut.textContent = (r68 && r68.ok ? '✓ ' : '✗ ') + JSON.stringify(r68).slice(0, 240);
+      clearInterval(_iv68);
+      kbOut.textContent = _m73show(r68);
       kbRefresh();
-    } catch (e68) { kbOut.textContent = '✗ ' + String((e68 && e68.message) || e68).slice(0, 160) + '(API未配/锁定→设置区解锁)'; }
+    } catch (e68) { clearInterval(_iv68); kbOut.textContent = '✗ ' + String((e68 && e68.message) || e68).slice(0, 160) + '(API未配/锁定→设置区解锁)'; }
   });
+  chrome.storage.onChanged.addListener(function (_c73, _a73) { if (_c73.apiSettings || _c73.apiCredentials || _a73 === 'session') { try { kbRefresh(); } catch (eR73) {} } }); /* m73 配置灯即时刷新(修解锁后仍✗) */
   kbRefresh();
 refs.mgmtOut = el('p', 'caption', ''); box.appendChild(refs.mgmtOut);
   det.appendChild(box);
