@@ -71,3 +71,7 @@
 - [结案] P0-A UI 批次：已上线并真实验证——无效URL同步报错全链贯通（SW相对URL→fetch throw→包装→状态行），清除OK
 - [教训·铁律] 字符之谜破案：无隐形字符（U+2014/U+00B7均标准），真因是活跃开发区(m54系列)文件与raw视图内容不符；活跃文件raw视图不可作锚点源，本地grep是唯一真相；行定位+空白容忍正则+机器自校验升为标准做法
 - [结案] P1-P：本地取证(L152)——m54-n3 已实现 okN5<3 置信降权(×0.6，evidence/trace双记录)，单票100%→60%转人工，风险由原设计覆盖且比原提案(cap 60)更严格；华为方向另有 m55-n5 全票严格档(L155)
+- [修正] syncBank/bankStatus/clearBank 实现于 lib/solver.js(L35/36/47)，background 仅导入路由——此前'background 的 syncBank'表述不准
+- [实锤] solver L160：env.direction 读自 question.direction（question 是上下文载体）；C1失败→directSolve v26回退；诚实拒绝 throw 带 explanation 前70字
+- [实锤] background L1326 注释：candidate 命中后 solver 已做 LLM 二次校验(verdictToAnswer 转换)——P1-L 缺口收窄为'模型共识60-79%不回炉'
+- [微观察·P2] L428 solve(question,onProgress) 返回 request 与 v79 cancel 路由闭环；prepareSolver 8s 看门狗(L1438)防卡死
