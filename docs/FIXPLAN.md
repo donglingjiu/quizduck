@@ -88,3 +88,5 @@
 - [共识机器] L125-172 verbatim: 计票归一化(Set去重+排序·letters||answer双字段回退)·stable-sort平票=先完成者胜·幻觉字母防线(every<opts.length)·m54-n3×0.6降权字节级闭环(2/2=100%→60·m48陷阱解药)·投票结果伪造回chat响应走统一extractJson出口
 - [华为严格档] m55-n5模型路径: kbExamDir(新存储键·考试目录→政策路由)/huawei|harmony|鸿蒙/→okN>=3且共识>=99%否则剥字母留evidence待复核·与m54-n1(v0·prov>2)成模型/银行双闸; hit.prov=第二信任轴(缺省4·fail-closed·L1-L4分级语义待证·待grep bank.js)
 - [缺口G2] 模型路径单选多字母无对称守卫(L110只护银行v1路径)——AB可过valid直达choiceIds(双radio点击风险)——并入3/4批处理
+- [工艺事故] 2/4首发粘贴后解析器挂起(>>x4)+Ctrl+C中止——零损伤实证(PS不执行未完成管线·checkout/守卫/写盘全未触达)；单行paste-safe达长度天花板: 1/4约1.7k字符两次解析通过·2/4约2.9k失守·元凶回显不可见(疑似传输中引号对损毁或杂散换行注入)——长度预算自此列为指令设计显式约束
+- [工艺升级] 三件套: here-string整块verbatim交付(免''翻倍·杂散换行降为JS空白·解析器只认行首终结符)/node --check升级为语法门(exit code gating·修复旧模板check后无条件commit的潜伏缺陷·八次未暴露因check全过)/校验失败自愈(内存原文快照回写·文件永不破损)+(防空会话写入残缺补丁)
