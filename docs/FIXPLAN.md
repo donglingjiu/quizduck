@@ -75,3 +75,8 @@
 - [实锤] solver L160：env.direction 读自 question.direction（question 是上下文载体）；C1失败→directSolve v26回退；诚实拒绝 throw 带 explanation 前70字
 - [实锤] background L1326 注释：candidate 命中后 solver 已做 LLM 二次校验(verdictToAnswer 转换)——P1-L 缺口收窄为'模型共识60-79%不回炉'
 - [微观察·P2] L428 solve(question,onProgress) 返回 request 与 v79 cancel 路由闭环；prepareSolver 8s 看门狗(L1438)防卡死
+- [接线] background.js L1731 import './bg-c1.js'——C1 port(c1-v2) 在主SW内活跃
+- [宪法] 题库信任=v1凭证制(平台判分pv>=1才升级, bank L100)；v73事故=未核验直答致60-70→21回归→候选+模型复核；v74=条目级门控恢复；裸答案不升级(grades.js pv语义)
+- [机制] 冻结池: 同key异字母双方无坐标→冻结待回填(上限200)·m65-nF治愈剔除+清账；disk-vault(m60-nD)四存储快照只增不减恢复
+- [立法] identity.js L56: m61/m67双事故根因=嵌套函数无法export·原地加export永不许——补丁结构必顶层(本会话补丁工艺同律遵守)
+- [四源] 题库供给: grades判分/gen(M78)/syllabus大纲(全v0)/syncBank服务端权威 + 采集三渠道(成绩页/文档/全网, bank.js L3)
