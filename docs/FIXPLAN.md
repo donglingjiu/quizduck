@@ -12,7 +12,7 @@
 - 现状：syncBank/verdictToAnswer/questionToReading 全实现；onProgress 有 bank_reconcile
   stage；task.reconcile 已记录；qbank-lite.suggest 含精确指纹+0.9 近似+防选项打乱。
   但 loadBank() 返回空 Bank（fromRows([])），无 UI 配置入口，求解链路不调 suggest。
-- 步骤：1) panel 设置区加 serverUrl/token/aesKey 三字段 + 测试连接（调 syncBank）
+- 修订(取证后)：接水点改为 prepareSolver API 分支 solve 体开头（插入式，不改动括号结构）。存在两套题库体系：C1 bank.js（本地沉淀，在用）与 syncBank/cachedBank（服务端权威库）——后台接水已完成(af53a7e)并经 console 验证 bankStatus 返回 count:0，零侵入 C1。剩余 UI 批次（三字段+测试连接）待 panel.html 原文。原步骤 1) 保留：
         2) requestAnswer 求解前调 BankLite.suggest(questionToReading(q))，
           verified 命中 - 直接采用（confidence 1.0）；near/candidate - 仅日志提示
         3) 命中统计入日志
@@ -41,7 +41,7 @@
   （answerDelayMs / readySnapshot 等待）无 chrome.* 调用超 30s，SW 被杀 - 任务中断
 - 行动：先复现（批量 200 题 + answerDelayMs 拉满），确认中断率再决定是否加心跳
 
-## P1-F temperature 可配置
+## [x] P1-F 已核实划除：温度分层已实现（direct-solve 直连 0.2 / C1 五票投票 0.6）
 - api-client.js THINKING_PARAMS 硬编码 0.7。原注释：温度 0 锁死思维链。
 - 可配置范围 [0.5, 1.0]，默认 0.7；非 thinking 模型不发该参数（维持现状）
 
@@ -49,7 +49,7 @@
 - api-client.js 全文未解析 usage。chat 最终帧 / responses completed 事件含 usage，
   经 offscreen - runtime port - background 落 chrome.storage.session，面板展示
 
-## P1-H 多选题两档结构化输出
+## [x] P1-H 已核实划除：C1 多选 prompt 已强化保守策略（必须列出全部正确选项）
 - ANSWER_RULES 第 3 条已有保守指令；增量：模型可输出 possibleChoiceIds（与 choiceIds
   不相交），契约放宽 + UI 展示"建议集/候选集"，由用户按计分规则决策
 
