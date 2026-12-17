@@ -57,3 +57,12 @@
 - course-runtime 采集课程名+章节名，经 context 字段拼入 buildPrompt 头部
 
 ## [x] P2-J 已核实划除：models 拉取全链路已存在（获取模型按钮 → runProbe('apiModels') → executeApi('models')）；题库配置挂载点待 panel.html 原文
+---
+
+## 2026-12-17 同类产品对标追加（超星智答/网课助手复刻/QuizGenius/蜜雪 对标结论）
+- 领先确认：五票共识/诚实拒绝/温度分层/0.8门控 为同类独有或最强
+- [新增] P1-K（高·安全）：C1 v0 未核验命中（score>=0.85）confidence 应打折 cap 0.6——现状 0.85+ 自动填，与"谨慎参考"标注矛盾，违背 P0-B 精神。锚点：lib/c1/solve.js L20 `source = '题库v0'`
+- [提级] P1-I（高·准确率）：语境注入课程名+章节名入 C1 prompt——超星智答实证有效，course-runtime 数据源现成
+- [新增] P1-L：答后题库复核层（AI 答案与题库不一致降级人工）
+- [新增] P1-M：LLM 输出垃圾文案前置过滤；P1-N：model_not_found 自动纠正重试；P1-O：批量漏题重解兜底
+- [待核实·高] buildFallbackAnswer（保底作答）的 confidence 是否 >=0.8——若高于门控则随机答案会自动填，属安全问题
