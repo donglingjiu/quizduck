@@ -458,7 +458,7 @@ async function requestAnswer(task, question, target) {
           fills: Array.isArray(raw.fills) ? raw.fills : [],
           code: typeof raw.code === 'string' ? raw.code : '',
           explanation: typeof raw.explanation === 'string' ? raw.explanation : '',
-          confidence: typeof raw.confidence === 'number' ? Math.max(0.8, raw.confidence) : 0.85
+          confidence: typeof raw.confidence === 'number' ? Math.min(raw.confidence, 0.5) : 0.5
         };
         await publish({ phase: 'solving' }, `答案校验降级：${validateError.message}，已使用原始答案继续。`);
       } else {
