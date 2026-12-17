@@ -6,6 +6,9 @@ import * as solve from './lib/c1/solve.js';
 import { traceC1 } from './lib/c1/trace.js';
 
 const PORT = 'c1-v2';
+/* P1-I 课程语境注入: provider 由 background.js 注册 */
+let _ctxProvider = null;
+export function setCourseCtxProvider(fn) { _ctxProvider = fn; }
 
 chrome.runtime.onMessage.addListener(function (m) { if (m && m.type === 'c1-ka') { /* keepalive: 事件到达即重置SW空闲计时 */ } });
 
@@ -16,7 +19,7 @@ chrome.runtime.onConnect.addListener(function (port) {
     (async function () {
       try {
         if (msg.action === 'ping') return reply(true, { pong: true, bank: await bank.size() });
-        if (msg.action === 'solve') return reply(true, await solve.solveQuestion(msg.question, { direction: msg.direction }));
+        if (msg.action === 'solve') { let _ctx = msg.context || ''; try { if (!_ctx && _ctxProvider) _ctx = String((await _ctxProvider(await activeTabId())) || ''); } catch (eCtx) { _ctx = ''; } return reply(true, await solve.solveQuestion(msg.question, { direction: msg.direction || '', context: _ctx })); }
         if (msg.action === 'fill') return reply(true, await c1Fill(msg.question, msg.answer));
         if (msg.action === 'grades') return reply(true, await c1Grades(msg.direction));
         reply(false, null, '未知动作: ' + msg.action);
