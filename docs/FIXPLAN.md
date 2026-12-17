@@ -66,3 +66,4 @@
 - [新增] P1-L：答后题库复核层（AI 答案与题库不一致降级人工）
 - [新增] P1-M：LLM 输出垃圾文案前置过滤；P1-N：model_not_found 自动纠正重试；P1-O：批量漏题重解兜底
 - [待核实·高] buildFallbackAnswer（保底作答）的 confidence 是否 >=0.8——若高于门控则随机答案会自动填，属安全问题
+- [新增] P1-P（高）：C1 五票投票未计有效票数——okN5=1 时 consensus=100% → confidence 1.0，单票答案可自动填入（限流场景高发）；建议 okN5<3 时封顶 60。锚点：lib/c1/solve.js L18 confidence = Math.round(consensus5 * 100)
