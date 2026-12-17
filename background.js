@@ -11,7 +11,7 @@ import { traceKb } from './lib/kb/kb-trace.js';
 import { DATA_CONSENT_VERSION } from './lib/project-info.js';
 import { PROVIDERS, LIMITS, PRACTICE_BATCH, CLI_PROGRESS_LABELS, validateQuestion, validateAnswer, shouldRunSamples } from './lib/contracts.js';
 import { pageAction } from './lib/page.js';
-import { prepareSolver, solverHealth, apiProbe, syncBank } from './lib/solver.js';
+import { prepareSolver, solverHealth, apiProbe, syncBank, bankStatus, clearBank } from './lib/solver.js';
 import { connectionMode } from './lib/api-config.js';
 import { protectApiStorage, apiSettings, saveApiSettings, clearApiKey, unlockApiKey, lockApiKey } from './lib/api-settings.js';
 import { validatePacing } from './lib/pacing.js';
@@ -988,6 +988,12 @@ async function handle(message, pageTarget = null, courseTabId = null) {
     return solverHealth(message.connectionMode ?? (KB_CFG_READY ? 'api' : (saved.connectionMode ?? 'local')));
   }
   if (message.action === 'apiSettings') return apiSettings();
+  if (message.action === 'bankStatus') return bankStatus();
+  if (message.action === 'bankClear') { clearBank(); return bankStatus(); }
+  if (message.action === 'bankSync') {
+    for (const k of ['serverUrl', 'token', 'key']) if (typeof message[k] !== 'string' || !message[k]) throw new Error('题库同步参数缺失：serverUrl / token / key 必填');
+    return syncBank(message.serverUrl, message.token, message.key);
+  }
   if (message.action === 'apiCancel') { probes.get(message.probeId)?.cancel(); return { canceled: true }; }
   if (['saveApiSettings', 'clearApiKey', 'unlockApiKey', 'lockApiKey', 'apiModels', 'apiTest'].includes(message.action)) {
     if (state.busy || probes.size) throw new Error('已有任务或 API 测试运行，请先停止或等待完成');
@@ -1181,7 +1187,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
     if (page && ['scan', 'nextChapter'].includes(message.action)) throw new Error('该操作仅适用于课程页内控制');
     const data = await handle(page ? { action: message.action, ...(message.action === 'moveControls' ? { position: message.position } : {}) } : message, target);
     return page ? publicPageState(target) : data;
-  })().then((data) => respond({ ok: true, data })).catch(async (error) => { if (panel && error.code !== 'STALE_OPERATION' && !reportedCommandErrors.has(error) && !['apiSettings', 'saveApiSettings', 'clearApiKey', 'unlockApiKey', 'lockApiKey', 'apiModels', 'apiTest', 'apiCancel', 'health'].includes(message.action)) await publish({ error: error.message }); respond({ ok: false, error: error.message }); });
+  })().then((data) => respond({ ok: true, data })).catch(async (error) => { if (panel && error.code !== 'STALE_OPERATION' && !reportedCommandErrors.has(error) && !['apiSettings', 'saveApiSettings', 'clearApiKey', 'unlockApiKey', 'lockApiKey', 'apiModels', 'apiTest', 'apiCancel', 'health', 'bankSync', 'bankClear', 'bankStatus'].includes(message.action)) await publish({ error: error.message }); respond({ ok: false, error: error.message }); });
   return true;
 });
 chrome.storage.onChanged.addListener((changes, area) => {
