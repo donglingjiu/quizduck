@@ -16,15 +16,15 @@
         2) requestAnswer 求解前调 BankLite.suggest(questionToReading(q))，
           verified 命中 - 直接采用（confidence 1.0）；near/candidate - 仅日志提示
         3) 命中统计入日志
-- 依赖取证：background.js 消息路由尾部、api-form.js、panel.html 设置区块
+- 取证完成：background.js 路由块与错误排除列表锚点已定位；api-form.js 的 command/runProbe 模式可复用；panel.html 需原文后出 UI 指令（后台接水先行）
 
-## P0-B 降级答案 confidence 绕过复核门控（真 bug，与 0.8 门控语义冲突）
+## [x] P0-B 已修复(4d5bb50) 降级答案 confidence 绕过复核门控（真 bug，与 0.8 门控语义冲突）
 - 证据 1：background.js 校验降级 Math.max(0.8, raw.confidence) - 人为抬到 0.8
 - 证据 2：api-client.js extractFallbackAnswer 尾部 raw.confidence <= 1 ? raw.confidence : 0.85
 - 后果：格式异常/校验失败的答案（最不可信）全部 -0.8，绕过人工复核直接自动填入
 - 修复：两处统一压到 -0.5（低于门控，高于 0 避免显示 0% 引起误解）
 
-## P0-C 截断答案（finish_reason='length'）直接丢弃
+## [x] P0-C 已修复(4d5bb50) 截断答案（finish_reason='length'）直接丢弃
 - 证据：chatText 非流式 finish_reason !== 'stop' 一律 throw（原文含"被截断"字样）；
   流式 failed ||= !finished
 - 原设计意图：截断答案填错比报错糟（THINKING_PARAMS 注释）——保留该意图：
@@ -56,4 +56,4 @@
 ## P1-I 课程上下文注入
 - course-runtime 采集课程名+章节名，经 context 字段拼入 buildPrompt 头部
 
-## P2-J api-form UI 核实：models 拉取按钮是否存在；题库配置区挂载点
+## [x] P2-J 已核实划除：models 拉取全链路已存在（获取模型按钮 → runProbe('apiModels') → executeApi('models')）；题库配置挂载点待 panel.html 原文
