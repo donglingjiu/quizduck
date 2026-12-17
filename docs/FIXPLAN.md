@@ -80,3 +80,6 @@
 - [机制] 冻结池: 同key异字母双方无坐标→冻结待回填(上限200)·m65-nF治愈剔除+清账；disk-vault(m60-nD)四存储快照只增不减恢复
 - [立法] identity.js L56: m61/m67双事故根因=嵌套函数无法export·原地加export永不许——补丁结构必顶层(本会话补丁工艺同律遵守)
 - [四源] 题库供给: grades判分/gen(M78)/syllabus大纲(全v0)/syncBank服务端权威 + 采集三渠道(成绩页/文档/全网, bank.js L3)
+- [P1-I结案] 课程语境注入全链闭环: bg-c1顶层provider机制+solve分支附context(direction补兜底) / background注册provider(activeTabId+courses归属校验·不匹配返空) / solve.js L123 usr首块注入(空则整块跳过·与改前逐字节一致)
+- [提交] 7c154a0(1/2)+ef67391(2/2)·分支p1i-course-context·三锚守卫+node --check+Select-String三防线全过·零回归由代码结构保证
+- [下一主线] m49处方落地: 逐项判定提示词(多选最大杠杆)+共识两级制(共识>=80%即发·低共识加投5票)——solve.js L115-128锚点verbatim在手; 另: 飞轮使用习惯(每场考完读取成绩页·零代码动作)
