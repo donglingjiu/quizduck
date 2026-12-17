@@ -134,7 +134,7 @@
 <p class="caption">连接测试只发送固定测试题，不读取当前网页；会产生少量用量。失败、超时或取消后不自动重试。</p><p id="api-status" class="caption" role="status" aria-live="polite">填写并保存后即可使用。</p>
 </div>
 </section>
-</div><div id="settings-practice" data-settings-panel="practice" role="tabpanel" aria-labelledby="setting-practice" hidden>
+<section class="section" aria-labelledby="bank-title"><div class="section-heading"><h2 id="bank-title">题库接水（服务端权威库）</h2><span id="bank-count" class="caption">未同步</span></div><div class="field"><label for="bank-server-url">题库服务地址 <span class="required">必填</span></label><input id="bank-server-url" type="url" placeholder="https://your-server.example.com" spellcheck="false"><p class="caption">需提供 /api/v1/bank.jsonl 端点；公网须 HTTPS，本机可 HTTP。</p></div><div class="field"><label for="bank-token">访问令牌 <span class="required">必填</span></label><input id="bank-token" type="password" autocomplete="new-password" spellcheck="false"><p class="caption">Bearer Token，仅存当前浏览器会话，不回显、不入日志。</p></div><div class="field"><label for="bank-aes-key">AES 解密密钥 <span class="required">必填</span></label><input id="bank-aes-key" type="password" autocomplete="new-password" spellcheck="false"><p class="caption">题库 JSONL 的 AES-256-GCM 密钥（base64），与导出端一致。</p></div><div class="button-row"><button id="bank-sync" class="secondary" type="button">同步题库</button><button id="bank-clear" class="quiet" type="button">清除内存题库</button></div><p id="bank-status" class="caption" role="status" aria-live="polite">题库命中优先于 AI；未同步时自动跳过，不影响现有求解链路。</p></section></div><div id="settings-practice" data-settings-panel="practice" role="tabpanel" aria-labelledby="setting-practice" hidden>
 <section class="section" aria-labelledby="batch-title">
 <h2 id="batch-title">连续作答</h2>
 <div class="inline-field"><label for="count">每批题数 <span class="caption">1～200 题</span></label><input id="count" type="number" min="1" max="200" step="1" value="100" required aria-describedby="count-hint"></div><p id="count-hint" class="caption">默认 100 题。普通题自动寻找换题入口；编程题等待你提交并手动换题，再开始下一批。</p>
@@ -170,4 +170,4 @@
 </main>
 <footer class="app-footer"><span>答题鸭 QuizDuck · 让学习更简单，让知识更有趣</span><div><a href="help.html" target="_blank" rel="noopener noreferrer">手册</a></div></footer>
 <script src="panel.js" type="module"></script>
-<script type="module" src="panel-c1.js"></script></body></html>
+<script type="module" src="panel-c1.js"></script><script type="module" src="lib/panel-bank.js"></script></body></html>
