@@ -83,3 +83,31 @@
 - [P1-I结案] 课程语境注入全链闭环: bg-c1顶层provider机制+solve分支附context(direction补兜底) / background注册provider(activeTabId+courses归属校验·不匹配返空) / solve.js L123 usr首块注入(空则整块跳过·与改前逐字节一致)
 - [提交] 7c154a0(1/2)+ef67391(2/2)·分支p1i-course-context·三锚守卫+node --check+Select-String三防线全过·零回归由代码结构保证
 - [下一主线] m49处方落地: 逐项判定提示词(多选最大杠杆)+共识两级制(共识>=80%即发·低共识加投5票)——solve.js L115-128锚点verbatim在手; 另: 飞轮使用习惯(每场考完读取成绩页·零代码动作)
+- [m48八命中] typeMulti全景=五段完整性链: L81正则检测→L83建国误判DOM纠正(radio优先·证据高于元数据)→L109/110题库v1字母数校验(多选<2·单选>1→降级为bankRef参考·非丢弃)→L122 sys多选指令→L153模型<2项confidence=40人工核对→L166 v0候选弃用; count=2元凶=L87 trace标签' [多选]'(H2定案·无第二处提示词)
+- [缺口] 链条守基数不变量(字母数vs题型)·不治m48差一选项内容分歧(四跑均≥2字母全数穿缝)——m49(1/4)逐项判定提示词补的正是此缺口; 旧'至少两个'表述或助推子集凑数(ABDvs真值BD)·新文本加'判定为错误绝不进入'反向纪律
+- [共识机器] L125-172 verbatim: 计票归一化(Set去重+排序·letters||answer双字段回退)·stable-sort平票=先完成者胜·幻觉字母防线(every<opts.length)·m54-n3×0.6降权字节级闭环(2/2=100%→60·m48陷阱解药)·投票结果伪造回chat响应走统一extractJson出口
+- [华为严格档] m55-n5模型路径: kbExamDir(新存储键·考试目录→政策路由)/huawei|harmony|鸿蒙/→okN>=3且共识>=99%否则剥字母留evidence待复核·与m54-n1(v0·prov>2)成模型/银行双闸; hit.prov=第二信任轴(缺省4·fail-closed·L1-L4分级语义待证·待grep bank.js)
+- [缺口G2] 模型路径单选多字母无对称守卫(L110只护银行v1路径)——AB可过valid直达choiceIds(双radio点击风险)——并入3/4批处理
+- [工艺事故] 2/4首发粘贴后解析器挂起(>>x4)+Ctrl+C中止——零损伤实证(PS不执行未完成管线·checkout/守卫/写盘全未触达)；单行paste-safe达长度天花板: 1/4约1.7k字符两次解析通过·2/4约2.9k失守·元凶回显不可见(疑似传输中引号对损毁或杂散换行注入)——长度预算自此列为指令设计显式约束
+- [工艺升级] 三件套: here-string整块verbatim交付(免''翻倍·杂散换行降为JS空白·解析器只认行首终结符)/node --check升级为语法门(exit code gating·修复旧模板check后无条件commit的潜伏缺陷·八次未暴露因check全过)/校验失败自愈(内存原文快照回写·文件永不破损)+块存在性守卫(防空会话写入残缺补丁)
+- [2/4落地] 3b8fb0f: 两段交付首战通过(A here-string块1362字符+B单行1.4k编排)——三锚点各计1·语法门首次真实履职(静默才提交·旧模板潜伏缺陷修毕)·块落于L142·diffstat 4增3删逐字命中(3处const→let+块1增)·若块被拆行插入应为3+k故4即零拆行直接读数；重跑触发幂等守卫(防线体系第4次实战事件·count拦截/挂起中止/语法门/幂等四类齐备)
+- [插值风险] 9abb7f3记档的工艺升级bullet在双引号串内含美元符blk字样——PS插值吞字(变量名含CJK后缀恒为未定义空串·同窗口且已定义则嵌入整块1362字符)——诊断命令(存在性守卫或m49两级制)三结果判读·修复待定案；教训: 记档bullet永久禁用插值字符·本条已全文规避
+- [行号坐标] 2/4后块行L142·共识行L141·其下旧行号全部+1(多选小于2降权154·候选弃用167·choiceIds尾173)·L142以上不变——3/4锚点按新坐标取证
+- [R3定案] buildFallbackAnswer=v79禁用死代码（background.js:625 return null·replLine只换签名行·原随机体成return后死代码·语法合法）·调用点L680-683永不可达·extractFallbackAnswer(api-client L159)为活体另一函数且P0-B已压0.5以下——置信经济学表定稿·随机保底除名
+- [R13定案] c1Priority无UI开关终验（panel/html零命中）——轮37待办「作答策略页加优先级开关UI」挂账至今·三模式仅hybrid活配置
+- [R10三重实锤] c1-m22.js REPL2 verbatim：原锚score平阈值0.8→T2改三元kb-first 0.75·b37台账明文「kb-first加宽至0.75」·trace文案「题库命中加宽直答」出生地=T2——未清理序型终审定案
+- [考古金矿] bug#32（闸阈值必须从替换文本实数不许估）=现行count守卫纪律祖先·patchOnce与⏭幂等跳过=直系祖先·必答制七条款=thinking开启与永不随机宪法源头·1302=BigModel免费档并发上限·P4投票互斥链__voteChain
+- [R14新登记] P4互斥链现役性未证——若solve.js仍有链包装则2/4加投批（裸Promise.all）绕链·免费档分歧加投或再现429齐射——grep定案·若在役则加投链化微补丁入4/4批
+- [R7R8修注] 旧[行号坐标]bullet自3/4a后失效（现行：多选小于2降权L155·v0弃用L168·choiceIds L174·EOF 179）本条即取代声明；旧[插值风险]bullet已由d899cf5结案
+- [3/4b落地] G2单选对称守卫入列——锚点预验ritual首兑现（grep先行于补丁·bug#32法则的主动形态·防线第七类）·语法门第三次履职·修正diffstat规则第二次验证（前缀锚点前插=2增1删）·引号根因修复终审通过（JS全单引号·运行时产出[BD]形态）·与多选守卫互斥共存·letters保留供人工核对——m49三件套收官仅余4/4；自本条起FIXPLAN坐标一律符号制（守卫名/函数名）·绝对行号只在取证快照出现（半衰期实证小于一回合）
+- [R14判读] P4投票互斥链=有图纸未施工——三层证据（发射区两次独立verbatim齐射+lib grep零+git全史零·-S同捕增删故零即从未存在）·最后藏点=api.js chat()内部（70行未dump·若内部序列化则齐射无害且覆盖面优于solve层）·严重度fail-safe（票缩→降权→人工·永不答错·成本=配额+共识质量·2/4加投使分歧齐射翻倍）·落地候选待api.js取证与拍板
+- [R14终审闭案] api.js全文开卷：chat()=纯fetch包装（resolveConfig官方优先+kbApiConfig legacy兜底+双层friendly文案·重试3层×solve票3试=每票最多9发·429线性退避1500ms级·1113余额即断·AbortController 90s）——无任何队列互斥·1302齐射风险实为真；蓝图完整在案（P4a声明+P4b链包装+计数门3+幂等守卫·closer行未见·执行前须全dump台账）；同批五手术P6已落地（source官方apiSettings标签现役verbatim）——m46批部分成功唯P4缺席·原因未证（gate杀/锚点漂移/跳过·log考古可分辨）；own-up双假设定案：voteChain字面=台账原文真实·台账不追踪=gitignore:31 c1-*.js设计实锤
+- [R15新登记] api.js body三字段verbatim（model/messages/temperature·默认0.2）——solve投票opts传入的thinking字段被chat静默丢弃·必答制思考强度柱石在C1车道仅存于调用参数层无传输·质量风险非正确性（fail-safe完好）；M2.6耗时观测疑为无思考时延·本会话此前复述照例登记；修复候选=body加thinking直传（undefined被JSON.stringify自然蒸发·单token级）·grep定案后列patch队列·与P4决策联动（思考真开则票时延倍增·串行成本放大·stagger/pool-2备选）
+- [4/4数据源定案] 全仓零jsonl文件——飞轮数据在chrome.storage c1Bank（LRU3000）+disk-vault快照·syncBank的bank.jsonl为远端端点；parseGradeText=grades.js入口verbatim·syllabus入库v0→成绩页导入命中G1升级v1（第四供给源凭证化路径实锤）·direct-solve v73→v74信任Saga verbatim（全局开关→条目级v1凭证·与C1凭证制跨车道同构）——4/4设计=lib/c1/report.js新文件（零锚点创建·here-string工艺）+panel-c1微件（bankHealth扩展统计+JSONL导出·v2置信校准曲线）·锚点本批定位
+- [R16新登记+P6修注] strength.js三档预设现身（ultra0.1/deep0.3/fast0.6·KB_STRENGTH注入api-client）——与P1-F「默认0.7可配」不符·漂移候选待dump定案；model-catalog deepseek-reasoner旗标与正则门待证不立案；M2.6考古清白：零M2.6/轮46提交=批从未落地·虚记嫌疑解除·上轮「P6同批落地」措辞修注（P6标签现役verbatim属实·批归属无据）；panel-c1路径扑空own-up（假设未验证·ls-files补课）
+- [R15定案] 三车道对照：主车道api-client全套思考栈（supportsThinking正则门GLM-4.5+/5.x·buildThinkingParams·stream）+direct-solve防御三件（THINK_ON条件注入·HTTP400降级裸参数重试·ANSWER_EMPTY预算耗尽换下家）——C1 api.js双证零传输（全文在手+grep缺席）·修复蓝图现成（最低版注入+健壮版400降级移植）·glm-4.7-flash在能力门内
+- [账目总清算·git show定案] 7c3a253过删机制=skip=2语义off-by-one（skip=N=锚行后再删N行·窗口3行·diff实删R15分号+R16#1+R15干净·上轮armchair不可解之谜就此解·系误读自己代码非模型失效）；上轮own-up反转：4490870（2bullet→3增1删）与93f9b44（3bullet→4增1删）经git show证实为真命中·构筑指控本身系未取证记忆重建——教训入宪：own-up同样必须证据落地·记忆供词与记忆主张同罪；7c3a253提交信息「保留干净对」失实·以本条为准
+- [diffstat模型证据级复职+git grep纪律] 9笔diffstat机制全闭环：普通追加=N+1增1删（93f9b44 diff直见EOF行no-NL重写·8b9cbc7独立再确认）·重复追加=N增0删（EOF-EOF同文·11a3225）·缩进前缀锚前插=2增1删（缩进易手断匹配·3/4a与3/4b机制补全）·中段锚保真插后=纯增零删（4/4预期验证中）；bg-c1路径扑空=同型第二例（教训立而未行化）——路径类取证一律git grep·A轮地图本含真路径系转写丢前缀；P1-E：panel侧心跳verbatim在库·SW侧一条git grep即结；panel mgmt收获：M68仪表盘+M70当前页模式（考试页守卫）+M73SHOW+M74COPY+:463不作假条目UI实锤
+- [4/4落地·m49收官] 3f16664 21增0删——后缀锚插法（Replace锚行保真→Myers纯插入）与前缀锚插法（缩进易手→2增1删）构成两插法机制全图·全会话10笔提交diffstat账全部闭环（追加6/6+重复1+前缀1+后缀1+清理bug1）·微件=pv≥1/v≥1率+prov直方+冻结池+JSONL导出（normKey全字段spread·校准曲线数据就绪·prov缺省归4）
+- [P1-E结案] 心跳两端verbatim在库：panel:119发送（20s·480s上限·void lastError吞错）+bg-c1.js:13接收（空handler·注释明志「事件到达即重置SW空闲计时」=MV3语义设计非stub）——「先复现再定心跳」更新为机制在库·bg-c1真址=根目录（git grep输出自证·扑空案卷关闭）
+- [m49四件套收官] 1/4逐项判定+2/4两级制加投+3/4a投票参数+3/4b G2守卫+4/4报告微件全部在库·m48多选幻觉病的四层纵深（银行梯/逐项判定/G2/面板显示）闭环·合并待令·决策四项（R10 A/B·R13 UI·P4 ①②③·R15 最低/健壮版）转m50候选批
