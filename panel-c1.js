@@ -326,6 +326,27 @@ function buildBankMgmt() {
   const docBtn = el('button', 'secondary', '文档导入(PDF/DOCX/TXT)'); docBtn.type = 'button';
   const doc = document.createElement('input'); doc.type = 'file'; doc.accept = '.pdf,.docx,.txt,.md,.json'; doc.style.maxWidth = '220px';
   row3.appendChild(docBtn); row3.appendChild(doc); box.appendChild(row3);
+const row4 = el('div', 'button-row');
+const repBtn = el('button', 'secondary', '准确率报告(JSONL导出)');
+repBtn.type = 'button';
+row4.appendChild(repBtn);
+box.appendChild(row4);
+repBtn.addEventListener('click', async function () {
+  try {
+    const st = await chrome.storage.local.get(['c1Bank', 'c1FrozenGrades']);
+    const entries = (st && st.c1Bank && st.c1Bank.entries) || {};
+    const ks = Object.keys(entries);
+    let pv1 = 0; let v1 = 0; const provC = { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0 };
+    const lines = [];
+    for (const k of ks) { const e = entries[k] || {}; const pv = e.pv || 0; const v = e.v || 0; if (pv >= 1) pv1++; if (v >= 1) v1++; const pk = (e.prov == null ? 4 : e.prov); provC[pk] = (provC[pk] || 0) + 1; lines.push(JSON.stringify(Object.assign({ normKey: k }, e))); }
+    const fz = Object.keys((st && st.c1FrozenGrades) || {}).length;
+    const pct = function (x) { return ks.length ? Math.round(x * 100 / ks.length) + '%' : '—'; };
+    refs.mgmtOut.textContent = '📊 总 ' + ks.length + ' · pv≥1 ' + pv1 + '(' + pct(pv1) + ') · v≥1 ' + v1 + '(' + pct(v1) + ') · prov 0:' + provC[0] + ' 1:' + provC[1] + ' 2:' + provC[2] + ' 3:' + provC[3] + ' 4:' + provC[4] + ' · 冻结 ' + fz + ' · JSONL已下载';
+    const blob = new Blob([lines.join('\n')], { type: 'application/x-ndjson' });
+    const url = URL.createObjectURL(blob);
+    const a2 = document.createElement('a'); a2.href = url; a2.download = 'c1-grades-' + Date.now() + '.jsonl'; a2.click(); setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+  } catch (eR) { refs.mgmtOut.textContent = '✗ 报告失败: ' + String((eR && eR.message) || eR).slice(0, 120); }
+});
     /* ===== M68DASH68 kb管线仪表盘(panel语境·动态import合法区·控制台退役) ===== */
   const sep68 = el('div', 'caption', '—— kb管线仪表盘(m68·配置/方向/健康/爬取) ——');
   const kbStat = el('p', 'caption', '（读数中…）');
