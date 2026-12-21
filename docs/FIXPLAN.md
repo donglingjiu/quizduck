@@ -111,3 +111,5 @@
 - [4/4落地·m49收官] 3f16664 21增0删——后缀锚插法（Replace锚行保真→Myers纯插入）与前缀锚插法（缩进易手→2增1删）构成两插法机制全图·全会话10笔提交diffstat账全部闭环（追加6/6+重复1+前缀1+后缀1+清理bug1）·微件=pv≥1/v≥1率+prov直方+冻结池+JSONL导出（normKey全字段spread·校准曲线数据就绪·prov缺省归4）
 - [P1-E结案] 心跳两端verbatim在库：panel:119发送（20s·480s上限·void lastError吞错）+bg-c1.js:13接收（空handler·注释明志「事件到达即重置SW空闲计时」=MV3语义设计非stub）——「先复现再定心跳」更新为机制在库·bg-c1真址=根目录（git grep输出自证·扑空案卷关闭）
 - [m49四件套收官] 1/4逐项判定+2/4两级制加投+3/4a投票参数+3/4b G2守卫+4/4报告微件全部在库·m48多选幻觉病的四层纵深（银行梯/逐项判定/G2/面板显示）闭环·合并待令·决策四项（R10 A/B·R13 UI·P4 ①②③·R15 最低/健壮版）转m50候选批
+- [R18闭案+bg-c1全文] 90行薄桥四动作(ping/solve/fill/grades)零confidence零分数操作——轮29降级地板max(0.8,·)现役不存在·置信链唯一管辖=solve.js；P1-I活体(provider注入solve action两端齐)·fill头注释=page.js五道护栏(m50低优先候选)·c1Grades契约与panel逐字对账✓·c1Fill错误分类学(题目已变化特判)
+- [R17口径实锤+合并账清算] 键空间三口径共存verbatim(银行60/identity v2截100/展示截断x19非键·grades批内去重pv取大语义)·normKey消费方待grep终审(纸面#5候选vs长题干键分叉风险)；合并账：748075a..6d68e79空=6d68e79为748075a祖先→账本「master同步于748075a」=分支顶点误标own-up(候选=3/4a·show终证·复述不等于取证入宪第二案)·merge-base=d93a777=m49全包含实锤·一行差=逐笔EOF行churn在累计diff坍缩的算术假象(28+10=38→30·内容零损失·numstat终证)；轮72考古：KB生成从未通电+m72 sylJSONRepair+m73候选+库265时代
