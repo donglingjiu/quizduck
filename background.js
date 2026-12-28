@@ -583,7 +583,7 @@ async function nextQuestion(task, oldId, visited) {
           chosen = { ...best[0], frameId }; break;
         }
         if (!chosen) {
-          if (!blocked) { let _ffr = null; try { const [_o1] = await chrome.scripting.executeScript({ target: { tabId: task.tabId, allFrames: true }, world: 'MAIN', func: () => { const _dq = (sel) => { const _o9 = []; const _wk = (rt) => { try { rt.querySelectorAll(sel).forEach((e9) => _o9.push(e9)); } catch (_wE9) {} try { rt.querySelectorAll('*').forEach((e9) => { if (e9.shadowRoot) _wk(e9.shadowRoot); }); } catch (_wE8) {} }; _wk(document); return _o9; }; const _vis = (el) => { const r = el.getBoundingClientRect(); if (r.width <= 0 || r.height <= 0) return false; const s = getComputedStyle(el); return s.visibility !== 'hidden' && s.display !== 'none'; }; const _c = [..._dq('button,a,[role=button]')].filter((el) => { const t = (el.textContent || '').replace(/\s+/g, ''); return t && t.length <= 12 && /下一题|下一道|随机一题|换一题|next/i.test(t) && _vis(el); }); for (const el of _c) { try { el.click(); return { ok: true, text: (el.textContent || '').trim().slice(0, 20) }; } catch (_e2) {} } return { ok: false, n: _c.length }; } }); _ffr = _o1 && _o1.result; } catch (_eF) {} if (_ffr && _ffr.ok) { navigation = { ok: true, fallback: true }; } else { throw navigationUnavailable('题目区/父级/全文档兜底均未找到翻题入口（兜底候选' + ((_ffr && _ffr.n) || 0) + '个）'); } } else { navigation = { waiting: true }; }
+          if (!blocked) { let _ffr = null; try { const [_o1] = await chrome.scripting.executeScript({ target: { tabId: task.tabId, allFrames: true }, world: 'MAIN', func: () => { const _dq = (sel) => { const _o9 = []; const _wk = (rt) => { try { rt.querySelectorAll(sel).forEach((e9) => _o9.push(e9)); } catch (_wE9) {} try { rt.querySelectorAll('*').forEach((e9) => { if (e9.shadowRoot) _wk(e9.shadowRoot); }); } catch (_wE8) {} }; _wk(document); return _o9; }; const _vis = (el) => { const r = el.getBoundingClientRect(); if (r.width <= 0 || r.height <= 0) return false; const s = getComputedStyle(el); return s.visibility !== 'hidden' && s.display !== 'none'; }; const _c = [..._dq('button,a,[role=button],[class*="next" i]')].filter((el) => { const t = (el.textContent || '').replace(/\s+/g, ''); return _vis(el) && ((t && t.length <= 12 && /下一题|下一道|随机一题|换一题|next/i.test(t)) || (!t && /next/i.test(String(el.className || '')))) }); for (const el of _c) { try { el.click(); return { ok: true, text: (el.textContent || '').trim().slice(0, 20) }; } catch (_e2) {} } return { ok: false, n: _c.length }; } }); _ffr = _o1 && _o1.result; } catch (_eF) {} if (_ffr && _ffr.ok) { navigation = { ok: true, fallback: true }; } else { throw navigationUnavailable('题目区/父级/全文档兜底均未找到翻题入口（兜底候选' + ((_ffr && _ffr.n) || 0) + '个）'); } } else { navigation = { waiting: true }; }
         } else {
           await ensureSame(target, currentId); assertCurrent(task);
           const [result] = await chrome.scripting.executeScript({ target: { tabId: task.tabId, frameIds: [chosen.frameId] }, world: 'MAIN', func: navigationAction, args: ['click', { key: chosen.key, label: chosen.label, allowBackground: task.runInBackground }] });
@@ -1793,3 +1793,21 @@ try {
     return false;
   });
 } catch (e) { console.warn('[KB] v3失败:', e && e.message); }
+
+// === KB-AUGMENT PATCH v4 (溯源并排: 知识库命中追加进explanation白名单字段·答案预览自动显示·幂等防御; 回滚=删除本段) ===
+try {
+  if (typeof kbKB3 !== 'undefined' && String(requestAnswer).indexOf('explanation') < 0) {
+    const _curRA4 = requestAnswer;
+    requestAnswer = async function (task, question, target) {
+      const r = await _curRA4(task, question, target);
+      try {
+        if (r && typeof r.explanation === 'string' && kbKB3.lastHits && kbKB3.lastHits.length) {
+          const src = kbKB3.lastHits.map(function (h) { return '📚知识库「' + h.title + '」(' + h.score + ')：' + String(h.text).slice(0, 60); }).join(' ； ');
+          r.explanation = (r.explanation ? r.explanation + '\n' : '') + src;
+        }
+      } catch (_e4) {}
+      return r;
+    };
+    console.log('[KB] v4 溯源并排就绪(explanation 追加)');
+  } else { console.warn('[KB] v4 跳过(kbKB3未定义或已存在explanation包装)'); }
+} catch (e) { console.warn('[KB] v4失败:', e && e.message); }
