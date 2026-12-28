@@ -1774,3 +1774,22 @@ try {
     return false;
   });
 } catch (e) {}
+
+// === KB-AUGMENT PATCH v3 (MV3红线适配: TODO轮68实测SW禁动态import→v1的await import()判死未接管; 本段静态import(ESM hoist·写在文件尾合法)重建接管; 回滚=删除本段) ===
+import { kbAugmentQuestion as kbAugQ3, KB as kbKB3 } from './lib/kb/knowledge.js';
+try {
+  if (String(requestAnswer).indexOf('kbAugment') < 0) {
+    const _origRA3 = requestAnswer;
+    requestAnswer = async function (task, question, target) {
+      const q = await kbAugQ3(question, 3);
+      return await _origRA3(task, q, target);
+    };
+    console.log('[KB] v3 静态接管就绪(MV3红线适配)');
+  } else {
+    console.log('[KB] v3 检测到接管已存在, 跳过重复包装');
+  }
+  chrome.runtime.onMessage.addListener((msg) => {
+    if (msg && msg.type === 'kb-reload') { try { kbKB3.loaded = false; } catch (_e2) {} }
+    return false;
+  });
+} catch (e) { console.warn('[KB] v3失败:', e && e.message); }
