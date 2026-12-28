@@ -499,3 +499,40 @@ licenseViewsReady = true;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initKbTab, { once: true });
   else initKbTab();
 })();
+
+// === KB-SETTINGS PATCH v2 (修复tab点击: v1注入的按钮错过了panel-layout.js的绑定窗口, 此处补绑; 回滚=删除本段) ===
+(function () {
+  function bindKbTab() {
+    try {
+      const btn = document.getElementById('setting-kb');
+      const pane = document.getElementById('settings-kb');
+      if (!btn || !pane) { console.warn('[KB] v2: 按钮/pane未找到, v1注入未生效'); return; }
+      if (btn.dataset.kbBound === '1') return;
+      btn.dataset.kbBound = '1';
+      const go = (focus) => {
+        try {
+          if (layout?.showSettings) { layout.showSettings(true, !!focus, 'kb'); return; }
+        } catch (e) { console.warn('[KB] showSettings异常, 走兜底:', e && e.message); }
+        for (const name of ['connection', 'practice', 'general', 'kb']) {
+          const t = document.getElementById('setting-' + name), pn = document.getElementById('settings-' + name);
+          if (t && pn) { const sel = name === 'kb'; t.setAttribute('aria-selected', String(sel)); t.tabIndex = sel ? 0 : -1; pn.hidden = !sel; }
+        }
+        document.body.dataset.settingsCategory = 'kb';
+      };
+      btn.addEventListener('click', () => go(false));
+      btn.addEventListener('keydown', (ev) => {
+        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(ev.key)) return;
+        ev.preventDefault();
+        const order = ['connection', 'practice', 'general', 'kb'];
+        let next = 'kb';
+        if (ev.key === 'Home') next = order[0];
+        else if (ev.key === 'End') next = order[order.length - 1];
+        else { const i = order.indexOf('kb'), d = ev.key === 'ArrowRight' ? 1 : -1; next = order[(i + d + order.length) % order.length]; }
+        go(true);
+      });
+      console.log('[KB] 知识库tab点击已绑定(v2)');
+    } catch (e) { console.warn('[KB] v2绑定失败:', e && e.message); }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindKbTab, { once: true });
+  else bindKbTab();
+})();
