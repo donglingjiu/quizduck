@@ -425,3 +425,77 @@ function syncLicenseViews() {
 }
 licenseViewsReady = true;
 
+
+// === KB-SETTINGS PATCH v1 (动态注入第4个设置tab·知识库; 回滚=删除本段+还原panel-layout.js的categories) ===
+(function () {
+  function initKbTab() {
+    try {
+      const navBtn = document.querySelector('[data-settings-tab="general"]');
+      const layoutEl = document.querySelector('.settings-layout');
+      if (!navBtn || !layoutEl || document.getElementById('setting-kb')) return;
+      const btn = document.createElement('button');
+      btn.id = 'setting-kb';
+      btn.type = 'button';
+      btn.setAttribute('role', 'tab');
+      btn.setAttribute('aria-selected', 'false');
+      btn.setAttribute('aria-controls', 'settings-kb');
+      btn.tabIndex = -1;
+      btn.dataset.settingsTab = 'kb';
+      btn.textContent = '知识库';
+      navBtn.after(btn);
+      const pane = document.createElement('section');
+      pane.id = 'settings-kb';
+      pane.setAttribute('role', 'tabpanel');
+      pane.setAttribute('aria-labelledby', 'setting-kb');
+      pane.dataset.settingsPanel = 'kb';
+      pane.hidden = true;
+      pane.innerHTML =
+        '<details class="section" open>' +
+        '<summary>知识库导入 <span class="caption">认证文档 → 本地知识 → 答题检索增强</span></summary>' +
+        '<p class="muted">粘贴华为/阿里认证官方文档、考纲、课程笔记。以 # 开头的行作为该段文档标题；无 # 时整段按一份文档入库。仅存本机(chrome.storage.local)，答题时自动检索 top3 注入作答上下文；重复导入同一段内容会重复计分，请勿反复粘贴同一文档。</p>' +
+        '<textarea id="kb-import-text" rows="8" placeholder="# HCIA 数据通信&#10;OSPF是链路状态路由协议，使用Dijkstra算法计算最短路径，构建SPF树…"></textarea>' +
+        '<div><button id="kb-import-btn" type="button">导入并建索引</button> <button id="kb-clear-btn" class="quiet" type="button">清空知识库</button> <span id="kb-stats" class="muted">知识库为空</span></div>' +
+        '</details>';
+      layoutEl.appendChild(pane);
+      const stats = document.getElementById('kb-stats');
+      const refresh = (kb) => { const s = kb.kbStats(); stats.textContent = s.docs ? ('知识库 ' + s.docs + ' 块 / ' + s.terms + ' 项索引') : '知识库为空'; };
+      import('./lib/kb/knowledge.js').then((kb) => {
+        kb.kbLoad().then(() => refresh(kb));
+        document.getElementById('kb-import-btn').addEventListener('click', async () => {
+          const ta = document.getElementById('kb-import-text');
+          const raw = String(ta.value || '').trim();
+          if (raw.length < 30) { stats.textContent = '内容太短（至少30字符）'; return; }
+          try {
+            const lines = raw.split(/\r?\n/);
+            const parts = [];
+            let cur = { title: '粘贴文档', text: '' };
+            for (const line of lines) {
+              if (/^#{1,3}\s*/.test(line)) {
+                if (cur.text.trim()) parts.push(cur);
+                cur = { title: line.replace(/^#{1,3}\s*/, '').trim() || '未命名段落', text: '' };
+              } else { cur.text += line + '\n'; }
+            }
+            if (cur.text.trim()) parts.push(cur);
+            let n = 0;
+            for (const doc of parts) n += kb.kbAddDoc(doc.title, doc.text);
+            await kb.kbSave();
+            await chrome.runtime.sendMessage({ type: 'kb-reload' }).catch(() => {});
+            const s = kb.kbStats();
+            stats.textContent = '本次入库 ' + n + ' 块 · 知识库 ' + s.docs + ' 块 / ' + s.terms + ' 项索引';
+            ta.value = '';
+          } catch (e) { stats.textContent = '导入失败: ' + (e && e.message); }
+        });
+        document.getElementById('kb-clear-btn').addEventListener('click', async () => {
+          try {
+            await chrome.storage.local.remove('kbDump');
+            kb.KB.docs = []; kb.KB.index = new Map(); kb.KB.N = 0;
+            await chrome.runtime.sendMessage({ type: 'kb-reload' }).catch(() => {});
+            refresh(kb);
+          } catch (e) { stats.textContent = '清空失败: ' + (e && e.message); }
+        });
+      }).catch((e) => { stats.textContent = '知识库模块加载失败: ' + (e && e.message); });
+    } catch (e) { console.warn('[KB] 设置tab注入失败:', e && e.message); }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initKbTab, { once: true });
+  else initKbTab();
+})();

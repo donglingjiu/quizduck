@@ -1764,3 +1764,13 @@ try {
     console.log('[NET] fetch 重试已启用');
   }
 } catch (e) {}
+
+// === KB-RELOAD PATCH v1 (panel导入知识库后通知SW重载索引; 回滚=删除本段) ===
+try {
+  chrome.runtime.onMessage.addListener((msg) => {
+    if (msg && msg.type === 'kb-reload') {
+      import('./lib/kb/knowledge.js').then((kb) => { kb.KB.loaded = false; }).catch(() => {});
+    }
+    return false;
+  });
+} catch (e) {}
