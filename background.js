@@ -1730,3 +1730,37 @@ try { (async function __kbDedupe89() {
 try { import('./lib/kb/kb-trace.js').then(function (m100) { try { m100.traceKb('nav', '🚀 SW启动 build=v100 · ' + new Date().toISOString().slice(11, 19)); } catch (e100a) {} }).catch(function () {}); } catch (e100b) {}
 import { setCourseCtxProvider } from './bg-c1.js';
 setCourseCtxProvider(async (tabId) => { try { const c = courses.state; if (!c || c.tabId !== tabId || !c.snapshot) return ''; return c.snapshot.questionTitle || ''; } catch (eCtx) { return ''; } }); /* P1-I */
+
+// === KB-AUGMENT PATCH v1 (append-only; 回滚=删除本段, 或 SW控制台执行 chrome.storage.local.set({kbAugmentOff:true})) ===
+(async () => {
+  try {
+    const kb = await import('./lib/kb/knowledge.js');
+    const orig = requestAnswer;
+    requestAnswer = async function (task, question, target) {
+      const q = await kb.kbAugmentQuestion(question, 3);
+      return await orig(task, q, target);
+    };
+    console.log('[KB] requestAnswer 检索增强已接管, 命中溯源存于 kbLastSources');
+  } catch (e) { console.warn('[KB] 接管失败, 原流程不受影响:', e && e.message); }
+})();
+
+// === NET-STABILITY PATCH v1 (fetch网络错误指数退避重试; 回滚=删除本段, 或设 kbNetRetryOff=true) ===
+try {
+  if (!globalThis.__kbFetchWrapped) {
+    globalThis.__kbFetchWrapped = true;
+    const _f = globalThis.fetch.bind(globalThis);
+    const _retryable = (e) => e && (e.name === 'TypeError' || /failed to fetch|network|reset|socket|timeout|ERR_/i.test(String((e && e.message) || e)));
+    globalThis.fetch = async function (...a) {
+      for (let i = 1; ; i++) {
+        try { return await _f(...a); }
+        catch (e) {
+          let off = false;
+          try { off = !!(await chrome.storage.local.get({ kbNetRetryOff: false })).kbNetRetryOff; } catch (_x) {}
+          if (off || i >= 3 || !_retryable(e)) throw e;
+          await new Promise(r => setTimeout(r, 700 * Math.pow(2, i - 1)));
+        }
+      }
+    };
+    console.log('[NET] fetch 重试已启用');
+  }
+} catch (e) {}

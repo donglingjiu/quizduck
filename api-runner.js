@@ -28,3 +28,24 @@ worker.onerror = (event) => { try { if (event && event.message) console.warn('[k
 };
 // 后台意外重启时立即终止所有 fetch，不自动重放，避免重复计费。
 port.onDisconnect.addListener(() => { worker.terminate(); jobs.clear(); holds.clear(); if (heartbeat) clearInterval(heartbeat); heartbeat = null; });
+
+// === NET-STABILITY PATCH v1 (fetch网络错误指数退避重试; 回滚=删除本段, 或设 kbNetRetryOff=true) ===
+try {
+  if (!globalThis.__kbFetchWrapped) {
+    globalThis.__kbFetchWrapped = true;
+    const _f = globalThis.fetch.bind(globalThis);
+    const _retryable = (e) => e && (e.name === 'TypeError' || /failed to fetch|network|reset|socket|timeout|ERR_/i.test(String((e && e.message) || e)));
+    globalThis.fetch = async function (...a) {
+      for (let i = 1; ; i++) {
+        try { return await _f(...a); }
+        catch (e) {
+          let off = false;
+          try { off = !!(await chrome.storage.local.get({ kbNetRetryOff: false })).kbNetRetryOff; } catch (_x) {}
+          if (off || i >= 3 || !_retryable(e)) throw e;
+          await new Promise(r => setTimeout(r, 700 * Math.pow(2, i - 1)));
+        }
+      }
+    };
+    console.log('[NET] fetch 重试已启用');
+  }
+} catch (e) {}
